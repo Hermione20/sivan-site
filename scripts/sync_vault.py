@@ -108,9 +108,22 @@ def parse_fm(text: str):
         return {}, text
     body = text[m.end():]
     meta = {}
-    for line in m.group(1).splitlines():
-        line = line.strip()
+    last_key = None
+    for raw in m.group(1).splitlines():
+        line = raw.strip()
         if not line or line.startswith("#"):
+            continue
+        # Block list items as written by Obsidian's properties editor, e.g.
+        #   tags:
+        #     - 认知科学
+        #     - 学习方法
+        if line.startswith("- ") or line == "-":
+            if last_key:
+                item = line[1:].strip().strip("'\"")
+                if item:
+                    if not isinstance(meta.get(last_key), list):
+                        meta[last_key] = []
+                    meta[last_key].append(item)
             continue
         if ":" not in line:
             continue
@@ -121,8 +134,11 @@ def parse_fm(text: str):
         if v.startswith("[") and v.endswith("]"):
             items = [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
             meta[k] = items
+        elif v == "":
+            meta[k] = ""
         else:
             meta[k] = v.strip("'\"")
+        last_key = k
     return meta, body
 
 
