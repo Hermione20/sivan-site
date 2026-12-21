@@ -202,6 +202,9 @@ def main():
     if not VAULT.is_dir():
         raise SystemExit(f"Vault not found: {VAULT}")
 
+    if VAULT.resolve() == ROOT.resolve():
+        raise SystemExit("The project root cannot be used as a vault.")
+
     # 1. Discover source md files, standalone html pages and images.
     src_md = {}
     src_html = {}
@@ -230,6 +233,13 @@ def main():
                 src_html[low] = full
             elif Path(f).suffix.lower() in IMAGE_EXTS:
                 src_img[Path(f).name.lower()] = full
+
+    # Validate before removing anything from the previous export.
+    if not src_md and not src_html:
+        raise SystemExit("No publishable notes or HTML files. Existing output preserved.")
+    for generated in (DOCS, IMAGES, ARTICLES):
+        if generated.resolve() in (VAULT.resolve(), *VAULT.resolve().parents):
+            raise SystemExit("Vault must be outside generated directories.")
 
     # 2. Build output route index for wikilink resolution (keys without .md).
     out_by_src = {}
@@ -466,7 +476,7 @@ def main():
     # Generate sidebar config data for astro.config.mjs
     sidebar_groups = []
     for key, label in PHASE_LABELS.items():
-        if (DOCS / key).is_dir():
+        if (DOCS / key).is_dir() or (key == "notes" and html_pages):
             sidebar_groups.append({"label": label, "directory": key})
     # HTML articles join the same sidebar groups as notes, as plain links.
     for g in sidebar_groups:
@@ -482,7 +492,7 @@ def main():
     (ROOT / "src" / "data" / "pages.json").write_text(
         json.dumps(html_pages, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "src" / "data" / "stats.json").write_text(
-        json.dumps({"source": str(VAULT), "files": stats["files"], "words": stats["words"],
+        json.dumps({"files": stats["files"], "words": stats["words"],
                     "images": stats["images"], "links": stats["links"],
                     "callouts": stats["callouts"], "phases": phases},
                    ensure_ascii=False, indent=2), encoding="utf-8")

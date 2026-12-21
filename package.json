@@ -9,6 +9,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "verify": "npm run check && npm run build",
     "sync": "python scripts/sync_vault.py",
     "sync:build": "python scripts/sync_vault.py && npm run build",
     "publish:direct": "python scripts/publish_direct.py"

@@ -1,0 +1,46 @@
+# Sivan 知识库
+
+使用 Astro 和 Starlight 构建的中文静态站点。支持 Markdown 笔记、独立 HTML 文章、KaTeX 公式、全文检索和 RSS。
+
+## 本地开发
+
+安装 Node.js 24，在项目根目录运行以下命令。
+
+```sh
+npm ci
+npm run dev
+```
+
+打开终端显示的地址。发布前运行 `npm run verify` 检查类型并生成 `dist/`，然后用 `npm run preview` 验证搜索和链接。
+
+| 修改目标 | 文件 |
+| --- | --- |
+| 标题、语言、站点地址与组件 | `astro.config.mjs` |
+| 首页与文章列表 | `src/pages/index.astro`、`src/pages/articles/index.astro` |
+| 页眉与页脚 | `src/components/Header.astro`、`src/components/Footer.astro` |
+| 颜色、字体、间距 | `src/styles/custom.css` |
+| 笔记字段与校验 | `src/content.config.ts` |
+| 笔记导入与路径映射 | `scripts/sync_vault.py` |
+
+## 更新笔记
+
+**同步会重建输出目录。** 请在 Obsidian 源笔记中编辑需要长期保留的内容。先检查选定目录内的 Markdown、图片和 HTML 是否都可以公开。独立 HTML 会保留脚本，仅导入可信文件。
+
+只修改主题时，直接运行开发服务器即可。需要导入笔记时，用 Python 3 在 PowerShell 中执行以下命令，将示例路径换成要发布的笔记目录。
+
+```powershell
+$env:OBSIDIAN_VAULT = 'D:\Notes\Public'
+npm run sync
+git status --short
+npm run verify
+```
+
+导入会重建 `src/content/docs/`、`public/images/`、`public/notes/`，并更新 `src/data/` 中的 sidebar、pages 和 stats 三份 JSON。检查新增、修改和删除的文件后一起提交。外部脚本生成的文件不会触发 VS Code 的编辑器保存事件。
+
+## 检查与发布
+
+- 运行 `python -m unittest discover -s tests` 测试笔记导入。测试仅使用临时目录。
+- 推送到 main 或发起拉取请求时，GitHub Actions 会运行同步测试、类型检查和静态构建，不执行部署。
+- 线上地址由 `astro.config.mjs` 中的 `site` 指定。Cloudflare Workers 的构建触发条件由托管平台管理。
+- `npm run publish:direct` 是独立的 Cloudflare Pages 发布脚本，执行时会先同步笔记。它会实际部署，使用前需核对项目与环境变量。
+- 常规构建不需要云端账号。可选的云功能使用本机 `src/data/cloud-config.json`，仅可放入适合浏览器公开的配置。请勿提交该文件或 `.env`。

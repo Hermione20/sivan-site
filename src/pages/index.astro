@@ -7,9 +7,9 @@ import { getAllEntries, sortByDateDesc, inDirectory, urlOf, type Entry } from '.
 
 const docs = await getCollection('docs');
 // Markdown notes and standalone HTML articles are treated the same everywhere.
-const entries: Entry[] = await getAllEntries();
+const entries: Entry[] = await getAllEntries(docs);
 const totalWords = entries.reduce((sum, e) => sum + e.words, 0);
-const tagSet = new Set(docs.flatMap((d) => (d.data.tags ?? []) as string[]));
+const tagSet = new Set(docs.flatMap((d) => d.data.tags ?? []));
 
 const cards = groups.map((g: { label: string; directory: string }) => {
   const items = entries.filter((e) => inDirectory(e, g.directory));
@@ -26,7 +26,7 @@ const cards = groups.map((g: { label: string; directory: string }) => {
 
 const recent = sortByDateDesc(entries).slice(0, 12);
 
-const startHref = cards.find((c) => c.count > 0)?.href ?? '#';
+const startHref = cards.find((c) => c.count > 0)?.href ?? recent[0]?.href ?? '/articles/';
 const latest = recent[0];
 ---
 

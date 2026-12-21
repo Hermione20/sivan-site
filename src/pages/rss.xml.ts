@@ -5,8 +5,8 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const rfc822 = (d: string) => {
-  const t = Date.parse(d ? `${d}T00:00:00Z` : '');
-  return new Date(Number.isNaN(t) ? Date.now() : t).toUTCString();
+  const t = Date.parse(d);
+  return Number.isNaN(t) ? '' : `<pubDate>${new Date(t).toUTCString()}</pubDate>`;
 };
 
 export const GET: APIRoute = async ({ site }) => {
@@ -17,9 +17,9 @@ export const GET: APIRoute = async ({ site }) => {
     .map(
       (e) => `    <item>
       <title>${esc(e.title)}</title>
-      <link>${base}${e.href}</link>
-      <guid isPermaLink="true">${base}${e.href}</guid>
-      <pubDate>${rfc822(e.date)}</pubDate>
+      <link>${esc(new URL(e.href, base).href)}</link>
+      <guid isPermaLink="true">${esc(new URL(e.href, base).href)}</guid>
+      ${rfc822(e.date)}
     </item>`,
     )
     .join('\n');

@@ -1,4 +1,4 @@
-import { getCollection } from 'astro:content';
+import { getCollection, type CollectionEntry } from 'astro:content';
 import pages from '../data/pages.json';
 
 export type Entry = {
@@ -12,8 +12,8 @@ export type Entry = {
 export const urlOf = (id: string) => '/' + id.replace(/\.mdx?$/, '').toLowerCase() + '/';
 
 /** Every published article: markdown notes + standalone HTML articles, treated alike. */
-export async function getAllEntries(): Promise<Entry[]> {
-  const docs = await getCollection('docs');
+export async function getAllEntries(notes?: CollectionEntry<'docs'>[]): Promise<Entry[]> {
+  const docs = notes ?? await getCollection('docs');
 
   const mdEntries: Entry[] = docs.map((d) => {
     const id = d.id.replace(/\.mdx?$/, '').toLowerCase();

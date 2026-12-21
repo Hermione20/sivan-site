@@ -1,4 +1,5 @@
 import { cloud } from './cloud';
+type Client = NonNullable<typeof cloud>;
 
 type ArticleRow = {
   slug: string;
@@ -44,7 +45,7 @@ function sectionShell(title: string): HTMLElement {
   return section;
 }
 
-async function loadCloudStatus(container: HTMLElement): Promise<void> {
+async function loadCloudStatus(cloud: Client, container: HTMLElement): Promise<void> {
   const box = el('p', 'sivan-cloud-status', '正在连接云端文章库…');
   container.append(box);
   const { data, error, count } = await cloud.database
@@ -82,7 +83,7 @@ function feedItem(row: FeedbackRow): HTMLElement {
   return item;
 }
 
-async function mountFeedback(container: HTMLElement, slug: string): Promise<void> {
+async function mountFeedback(cloud: Client, container: HTMLElement, slug: string): Promise<void> {
   const wrap = el('div', 'sivan-feedback');
   wrap.append(el('h3', '', '读者勘误与留言'));
   wrap.append(el('p', 'sivan-cloud-hint', '发现事实或答案有误？欢迎留言，内容会保存到云端数据库。'));
@@ -152,6 +153,7 @@ async function mountFeedback(container: HTMLElement, slug: string): Promise<void
 }
 
 export function mountCloudFeatures(): void {
+  if (!cloud) return;
   document.querySelectorAll('.sivan-cloud').forEach((n) => n.remove());
   const isHome = location.pathname === '/' || location.pathname === '/index.html';
   const is404 = location.pathname.includes('404');
@@ -162,10 +164,10 @@ export function mountCloudFeatures(): void {
 
   const section = sectionShell('云端文章库');
   host.append(section);
-  void loadCloudStatus(section);
+  void loadCloudStatus(cloud, section);
 
   if (!isHome) {
     const slug = location.pathname.replace(/^\/+|\/+$/g, '');
-    if (slug) void mountFeedback(section, slug);
+    if (slug) void mountFeedback(cloud, section, slug);
   }
 }
