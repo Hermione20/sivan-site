@@ -12,6 +12,14 @@ export default defineConfig({
   scopedStyleStrategy: 'where',
   site: 'https://tcsivan.asia',
   integrations: [
+    {
+      name: 'sivan-reading',
+      hooks: {
+        'astro:config:setup': ({ injectScript }) => {
+          injectScript('page', "import '/src/scripts/reading.ts';");
+        },
+      },
+    },
     starlight({
       title: 'Sivan',
       description: '由 Obsidian 笔记自动构建的个人知识站',
@@ -20,12 +28,14 @@ export default defineConfig({
         root: { label: '简体中文', lang: 'zh-CN' },
       },
       sidebar,
+      // Avoid duplicate hits from listing pages and printable copies.
+      pagefind: { index: { excludeSelectors: ['.sv-page', '.print-page', '#library'] } },
       plugins: [
         folio({
           nav,
           perf: { prosePatch: 'apply' },
           prefs: true,
-          answers: true,
+          answers: false,
           print: true,
           mindmap: true,
           search: 'page',
@@ -38,7 +48,9 @@ export default defineConfig({
             poweredBy: true,
             links: [
               { label: '首页', href: '/' },
-              ...nav,
+              { label: '分类', href: '/categories/' },
+              { label: '归档', href: '/archive/' },
+              { label: '关于', href: '/about/' },
               { label: 'RSS', href: '/rss.xml' },
               { label: '网站地图', href: '/sitemap-index.xml' },
             ],

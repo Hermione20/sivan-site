@@ -29,7 +29,7 @@ const tags = [...byTag.entries()]
   <div class="sv-page not-content">
     <header class="sv-head">
       <h1>标签</h1>
-      <p>在笔记顶部的 frontmatter 写 <code>tags: [标签一, 标签二]</code>，推送后会自动归类到这里。</p>
+      <p>选择标签查看相关笔记。</p>
     </header>
     {tags.length === 0 ? (
       <p class="sv-empty">还没有任何标签。</p>
@@ -43,7 +43,7 @@ const tags = [...byTag.entries()]
           ))}
         </div>
         {tags.map((t) => (
-          <section class="sv-section" id={`tag-${encodeURIComponent(t.name)}`}>
+          <section class="sv-section" id={`tag-${t.name}`}>
             <h2>{t.name}<span class="sv-count">{t.items.length} 篇</span></h2>
             <ul class="sv-list">
               {t.items.map((e) => (

@@ -12,12 +12,6 @@ main:has(.mobile-links) > .content-panel:has(.mobile-links) {
   border-top: none;
   padding-top: 1rem;
 }
-.home.not-content .hero h1 {
-  font-size: clamp(2rem, 4vw, 3.1rem);
-  line-height: 1.22;
-}
-.home.not-content .metric { margin-block: 0; }
-
 /* --- Listing pages (文章 / 分类 / 标签 / 归档 / 关于) ------------------------ */
 
 .sv-page {

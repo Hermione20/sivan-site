@@ -1,234 +1,110 @@
 ---
-import { getCollection } from 'astro:content';
+import { getCollection, render } from 'astro:content';
 import SivanPage from '../components/SivanPage.astro';
-import groups from '../data/sidebar.json';
-import stats from '../data/stats.json';
-import { getAllEntries, sortByDateDesc, inDirectory, urlOf, type Entry } from '../lib/content';
+import { getAllEntries, groupEntries, urlOf } from '../lib/content';
 
 const docs = await getCollection('docs');
-// Markdown notes and standalone HTML articles are treated the same everywhere.
-const entries: Entry[] = await getAllEntries(docs);
-const totalWords = entries.reduce((sum, e) => sum + e.words, 0);
-const tagSet = new Set(docs.flatMap((d) => d.data.tags ?? []));
-
-const cards = groups.map((g: { label: string; directory: string }) => {
-  const items = entries.filter((e) => inDirectory(e, g.directory));
-  const groupDocs = docs.filter((d) => d.id.startsWith(g.directory + '/'));
-  const overview = groupDocs.find((d) => /_phase-overview|_week-overview|_moc|_learning_guide/.test(d.id));
-  const first = overview ?? groupDocs[0];
-  return {
-    label: g.label,
-    directory: g.directory,
-    count: items.length,
-    href: first ? urlOf(first.id) : (items[0]?.href ?? '#'),
-  };
-});
-
-const recent = sortByDateDesc(entries).slice(0, 12);
-
-const startHref = cards.find((c) => c.count > 0)?.href ?? recent[0]?.href ?? '/articles/';
-const latest = recent[0];
+const groups = groupEntries(await getAllEntries(docs));
+const notes = new Map(await Promise.all(docs.map(async (doc) => {
+  const { headings } = await render(doc);
+  return [urlOf(doc.id), {
+    tags: doc.data.tags,
+    sections: headings.filter(h => h.depth === 2 || h.depth === 3),
+  }] as const;
+})));
 ---
-
-<SivanPage
-  frontmatter={{
-    title: '首页',
-    description: '由 Obsidian 笔记自动构建的个人知识站',
-  }}
->
-  <div class="home not-content">
-    <section class="hero">
-      <p class="eyebrow">Sivan · 个人知识库</p>
-      <h1>把零散的理解，<br />沉淀成可复用的知识。</h1>
-      <p class="lead">
-        由 Obsidian 笔记自动同步生成。
-      </p>
-      <div class="actions">
-        <a class="btn btn-solid" href={startHref}>开始阅读<span aria-hidden="true">→</span></a>
-        {latest && <a class="btn btn-line" href={latest.href}>最新文章</a>}
-      </div>
-    </section>
-
-    <section class="metrics" aria-label="站点统计">
-      <div class="metric"><span class="num">{entries.length}</span><span class="lab">篇文章</span></div>
-      <div class="metric"><span class="num">{(totalWords / 10000).toFixed(1)}<small>万</small></span><span class="lab">总字数</span></div>
-      <div class="metric"><span class="num">{tagSet.size}</span><span class="lab">标签</span></div>
-      <div class="metric"><span class="num">{stats.links}</span><span class="lab">双链</span></div>
-    </section>
-
-    <section class="block">
-      <div class="block-head"><h2>分类</h2><span>按笔记目录组织</span></div>
-      <div class="cards">
-        {cards.map((c) => (
-          <a class="card" href={c.href}>
-            <span class="card-count">{c.count} 篇</span>
-            <h3>{c.label}</h3>
-            <span class="card-path">{c.directory}</span>
-          </a>
-        ))}
-      </div>
-    </section>
-
-    <section class="block">
-      <div class="block-head"><h2>最近更新</h2><span>新入库的文章</span></div>
-      <ul class="recent">
-        {recent.map((e) => (
-          <li>
-            <a href={e.href}>
-              <span class="recent-title">{e.title}</span>
-              <span class="recent-meta">{e.date}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-
+<SivanPage frontmatter={{ title: '学习笔记', description: '查找笔记、定位章节，继续上次的阅读。' }}>
+  <div id="library" class="not-content" data-pagefind-ignore>
+    <div class="mast">
+      <h1>学习笔记</h1>
+      <button id="favorites" type="button" aria-pressed="false" hidden>只看收藏</button>
+    </div>
+    <form role="search" action="/search/">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+      <input type="search" name="q" id="lookup" aria-label="筛选标题、标签和章节" placeholder="筛选标题、标签或章节" autocomplete="off" />
+      <button type="submit">搜全文</button>
+    </form>
+    <div id="resume" hidden>
+      <a><strong>继续阅读</strong><span></span></a>
+      <button type="button" title="清除阅读记录" aria-label="清除阅读记录">×</button>
+    </div>
+    <p id="match" role="status" hidden></p>
+    {groups.map(group => (
+      <section>
+        <h2>{group.label}<small>{group.items.length} 篇</small></h2>
+        {group.items.map(item => {
+          const note = notes.get(item.href);
+          return (
+            <article data-tags={note?.tags.join(' ') ?? ''} data-group={group.label}>
+              <div class="row">
+                <a class="entry" href={item.href}>{item.title}</a>
+                <button class="star" hidden type="button" aria-label={'收藏 ' + item.title} aria-pressed="false">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .9-5.1 5 1.3 7-6.2-3.3-6.2 3.3 1.3-7L2 9.4l7-.9z"/></svg>
+                </button>
+              </div>
+              {note?.sections.length ? (
+                <details>
+                  <summary aria-label={item.title + '的章节目录'}>{note.sections.length} 节</summary>
+                  <ul>
+                    {note.sections.map(h => (
+                      <li class:list={{ sub: h.depth === 3 }}>
+                        <a href={item.href + '#' + h.slug}>{h.text}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </article>
+          );
+        })}
+      </section>
+    ))}
   </div>
-
-  <style>
-    .home {
-      --hair: var(--sl-color-hairline, var(--sl-color-gray-5));
-      max-width: 56rem;
-      margin: 0 auto;
-      padding: 0.5rem 0 1rem;
-    }
-
-    .hero { padding: 2.5rem 0 2.75rem; }
-    .eyebrow {
-      margin: 0 0 1.15rem;
-      font-size: 0.74rem;
-      font-weight: 600;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--sl-color-text-accent);
-    }
-    .hero h1 {
-      margin: 0 0 1.25rem;
-      font-size: clamp(2.1rem, 5vw, 3.1rem);
-      font-weight: 680;
-      line-height: 1.2;
-      letter-spacing: -0.02em;
-      color: var(--sl-color-text);
-    }
-    .lead {
-      margin: 0;
-      max-width: 40em;
-      font-size: 1.06rem;
-      line-height: 1.9;
-      color: var(--sl-color-gray-3);
-    }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.9rem; }
-    .home a.btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      padding: 0.62rem 1.25rem;
-      border-radius: 999px;
-      font-size: 0.92rem;
-      font-weight: 550;
-      letter-spacing: 0.01em;
-      text-decoration: none;
-      transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
-    }
-    .home a.btn-solid { background: var(--sl-color-text); color: var(--sl-color-bg); border: 1px solid var(--sl-color-text); }
-    .btn-solid:hover { transform: translateY(-1px); opacity: 0.88; }
-    .btn-line { color: var(--sl-color-text); border: 1px solid var(--hair); background: transparent; }
-    .btn-line:hover { border-color: var(--sl-color-text-accent); color: var(--sl-color-text-accent); }
-
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      border-top: 1px solid var(--hair);
-      border-bottom: 1px solid var(--hair);
-    }
-    .metric { display: flex; flex-direction: column; gap: 0.35rem; padding: 1.35rem 0; }
-    .metric + .metric { padding-left: 1.5rem; border-left: 1px solid var(--hair); }
-    .num {
-      font-size: 1.95rem;
-      font-weight: 640;
-      letter-spacing: -0.02em;
-      line-height: 1;
-      color: var(--sl-color-text);
-      font-variant-numeric: tabular-nums;
-    }
-    .num small { margin-left: 2px; font-size: 0.95rem; font-weight: 500; color: var(--sl-color-gray-3); }
-    .lab { font-size: 0.8rem; letter-spacing: 0.04em; color: var(--sl-color-gray-3); }
-
-    .block { margin-top: 3.25rem; }
-    .block-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-bottom: 1.2rem;
-      padding-bottom: 0.7rem;
-      border-bottom: 1px solid var(--hair);
-    }
-    .block-head h2 {
-      margin: 0;
-      font-size: 1.15rem;
-      font-weight: 640;
-      letter-spacing: -0.01em;
-      color: var(--sl-color-text);
-    }
-    .block-head span { font-size: 0.8rem; color: var(--sl-color-gray-3); }
-
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
-    .card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-      padding: 1.25rem 1.3rem 1.2rem;
-      border: 1px solid var(--hair);
-      border-radius: 14px;
-      background: var(--sl-color-bg);
-      text-decoration: none;
-      color: inherit;
-      transition: border-color 0.16s ease, transform 0.16s ease;
-    }
-    .card:hover { border-color: var(--sl-color-text-accent); transform: translateY(-2px); }
-    .card-count { font-size: 0.78rem; font-weight: 550; letter-spacing: 0.04em; color: var(--sl-color-text-accent); }
-    .card h3 { margin: 0.15rem 0 0; font-size: 1.06rem; font-weight: 600; color: var(--sl-color-text); }
-    .card-path {
-      font-size: 0.78rem;
-      color: var(--sl-color-gray-3);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-
-    .recent { list-style: none; margin: 0; padding: 0; }
-    .recent li { border-bottom: 1px solid var(--hair); }
-    .recent a {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 1.25rem;
-      padding: 0.95rem 0.15rem;
-      text-decoration: none;
-      color: var(--sl-color-text);
-      transition: color 0.15s ease, padding-left 0.15s ease;
-    }
-    .recent a:hover { color: var(--sl-color-text-accent); padding-left: 0.45rem; }
-    .recent-title { font-size: 1rem; line-height: 1.6; }
-    .recent-meta { flex: none; font-size: 0.8rem; color: var(--sl-color-gray-3); font-variant-numeric: tabular-nums; }
-
-    .foot {
-      margin: 3rem 0 0;
-      padding-top: 1.25rem;
-      border-top: 1px solid var(--hair);
-      font-size: 0.8rem;
-      color: var(--sl-color-gray-3);
-    }
-
-    @media (max-width: 640px) {
-      .hero { padding: 1.5rem 0 2rem; }
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .metric { padding: 1.05rem 0; }
-      .metric:nth-child(odd) { padding-left: 0; border-left: 0; }
-      .metric:nth-child(even) { padding-left: 1.25rem; border-left: 1px solid var(--hair); }
-      .metric:nth-child(n + 3) { border-top: 1px solid var(--hair); }
-    }
-    @media print {
-      .actions, .metrics, .foot { display: none !important; }
-    }
-  </style>
 </SivanPage>
+<style>
+  #library { max-width: 48rem; margin: 1.5rem auto 3rem; color: var(--sl-color-text); }
+  #library [hidden] { display: none; }
+  .mast, form, .row, #resume, #resume a, h2 { display: flex; align-items: center; gap: .8rem; }
+  .mast, .row, #resume { justify-content: space-between; }
+  #library h1 { margin: 0; font-size: clamp(1.8rem,4vw,2.4rem); line-height: 1.3; }
+  form { padding: .38rem .4rem .38rem 1rem; margin: 1.25rem 0; border: 1px solid var(--sl-color-gray-4); border-radius: .7rem; }
+  form:focus-within { outline: 2px solid var(--sl-color-text-accent); }
+  input { font: inherit; color: inherit; border: none; background: transparent; flex: 1; min-width: 0; outline: none; }
+  button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; font-size: .875rem; min-height: 2.5rem; padding: 0 .75rem; border-radius: .45rem; }
+  form button, #favorites[aria-pressed=true] { background: var(--sl-color-text); color: var(--sl-color-bg); }
+  #favorites { border: 1px solid var(--sivan-hair); }
+  #library a { text-decoration: none; color: inherit; }
+  #library a:hover, summary:hover, .star:hover, .star[aria-pressed=true] { color: var(--sl-color-text-accent); }
+  #library a:hover { text-decoration: underline; text-underline-offset: .25em; }
+  #resume { border-left: 3px solid var(--sl-color-text-accent); padding: .35rem .4rem .35rem .9rem; background: var(--sl-color-gray-6); font-size: .91rem; }
+  #resume a { min-width: 0; }
+  #resume span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #resume strong { flex-shrink: 0; color: var(--sl-color-text-accent); }
+  #resume button { font-size: 1.2rem; }
+  #library h2 { margin: 1.9rem 0 0; padding: 0 0 .65rem; font-size: 1.1rem; border-bottom: 1px solid var(--sl-color-gray-4); }
+  small, summary, #match, .star { color: var(--sl-color-gray-2); }
+  small, summary { font-size: .8rem; font-weight: 400; }
+  article { position: relative; border-bottom: 1px solid var(--sivan-hair); padding: .55rem 0; }
+  .entry { flex: 1; font-weight: 550; padding: .35rem 0; overflow-wrap: anywhere; }
+  .star { display: grid; place-items: center; width: 2.75rem; }
+  .star[aria-pressed=true] svg { fill: currentColor; }
+  article:has(details) .entry { margin-right: 4.4rem; }
+  summary {
+    position: absolute; right: 3.2rem; top: .55rem; line-height: 2.5rem;
+    cursor: pointer; padding-inline: .45rem; border-radius: .4rem;
+  }
+  summary:hover, details[open] summary { background: var(--sl-color-gray-6); }
+  .row { align-items: flex-start; }
+  .entry { line-height: 1.75rem; }
+  .row .star { min-height: 2.5rem; }
+  ul { list-style: none; margin: .4rem 0; padding: 0 0 0 1rem; border-left: 2px solid var(--sivan-hair); }
+  li a { display: block; padding: .36rem 0; font-size: .9rem; overflow-wrap: anywhere; }
+  .sub { margin-left: 1rem; }
+  @media(max-width: 480px) {
+    #library { margin-top: 1rem; }
+    form { gap: .45rem; padding-left: .6rem; }
+    input { font-size: 1rem; }
+    #resume a { display: block; }
+    #resume span { display: block; }
+  }
+</style>

@@ -1,14 +1,8 @@
 ---
 import SivanPage from '../../components/SivanPage.astro';
-import groups from '../../data/sidebar.json';
-import { getAllEntries, sortByDateDesc, inDirectory } from '../../lib/content';
+import { getAllEntries, groupEntries } from '../../lib/content';
 
-const entries = await getAllEntries();
-const cats = groups.map((g: { label: string; directory: string }) => ({
-  label: g.label,
-  directory: g.directory,
-  items: sortByDateDesc(entries.filter((e) => inDirectory(e, g.directory))),
-}));
+const cats = groupEntries(await getAllEntries());
 ---
 
 <SivanPage

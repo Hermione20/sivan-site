@@ -1,3 +1,4 @@
+import navigation from '../data/nav.json';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import pages from '../data/pages.json';
 
@@ -43,5 +44,26 @@ export async function getAllEntries(notes?: CollectionEntry<'docs'>[]): Promise<
 export const sortByDateDesc = (entries: Entry[]) =>
   [...entries].sort((a, b) => (b.date || '0000').localeCompare(a.date || '0000'));
 
-export const inDirectory = (e: Entry, directory: string) =>
-  e.directory === directory || e.directory.startsWith(directory + '/');
+type NavNode = { label: string; link?: string; items?: NavNode[] };
+
+/** Use the original vault labels, never the hashed directory names. */
+export function groupEntries(entries: Entry[]) {
+  const paths = new Map<string, string>();
+  function visit(nodes: NavNode[], parents: string[] = []) {
+    for (const node of nodes) {
+      if (node.items) visit(node.items, [...parents, node.label]);
+      if (node.link) paths.set(node.link, parents.slice(1).join(' / ') || parents[0] || '其他');
+    }
+  }
+  visit(navigation);
+  const standalone = new Set(pages.map(page => page.href));
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const folder = paths.get(entry.href);
+    const label = standalone.has(entry.href) && folder === '学习笔记' ? '独立页面' : folder ?? '其他';
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label)!.push(entry);
+  }
+  return [...groups].map(([label, items]) => ({ label, items: sortByDateDesc(items) }))
+    .sort((a, b) => b.items.length - a.items.length);
+}
