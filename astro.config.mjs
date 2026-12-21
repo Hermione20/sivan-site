@@ -60,6 +60,9 @@ export default defineConfig({
             sitemap: true,
             socials: [
               { href: 'https://github.com/Hermione20', label: 'GitHub', icon: 'github' },
+              { href: '/about/#qq', label: 'QQ 1210438366', icon: 'qq', external: false },
+              { href: 'https://space.bilibili.com/1955897084', label: '哔哩哔哩', icon: 'bilibili' },
+              { href: 'mailto:1210438366@qq.com', label: '邮箱 1210438366@qq.com', icon: 'mail', external: false },
             ],
             analytics: process.env.PUBLIC_UMAMI_SHARE_URL
               ? { shareUrl: process.env.PUBLIC_UMAMI_SHARE_URL }
