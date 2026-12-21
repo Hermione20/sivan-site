@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import groups from '../data/sidebar.json';
 import stats from '../data/stats.json';
+import pages from '../data/pages.json';
 
 const docs = await getCollection('docs');
 const words = docs.reduce((sum, d) => sum + (d.body?.length ?? 0), 0);
@@ -73,6 +74,21 @@ const recent = [...docs]
       </li>
     ))}
   </ul>
+
+  {pages.length > 0 && (
+    <>
+      <h2>互动页面</h2>
+      <p class="phase-meta">独立 HTML 页面，原样发布，可交互。</p>
+      <div class="hero-grid">
+        {pages.map((p: { title: string; href: string; source: string }) => (
+          <a class="phase-card" href={p.href}>
+            <h3>{p.title}</h3>
+            <div class="phase-meta">HTML · {p.source}</div>
+          </a>
+        ))}
+      </div>
+    </>
+  )}
 
   <p class="phase-meta print-hide">
     内容源：Obsidian 笔记库 · 推送后由 Cloudflare 自动同步并构建上线。

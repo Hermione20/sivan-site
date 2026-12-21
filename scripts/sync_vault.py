@@ -48,6 +48,8 @@ PHASE_LABELS = {
 }
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+HTML_EXTS = {".html", ".htm"}
+PAGES = ROOT / "public" / "pages"
 
 
 def norm(s: str) -> str:
@@ -149,8 +151,9 @@ def main():
     if not VAULT.is_dir():
         raise SystemExit(f"Vault not found: {VAULT}")
 
-    # 1. Discover source md files and images.
+    # 1. Discover source md files, standalone html pages and images.
     src_md = {}
+    src_html = {}
     src_img = {}
     for root, dirs, files in os.walk(VAULT):
         # Never treat the site workspace itself, dependency/build folders or
@@ -172,6 +175,8 @@ def main():
             low = rel.lower()
             if f.lower().endswith(".md"):
                 src_md[low] = full
+            elif Path(f).suffix.lower() in HTML_EXTS:
+                src_html[low] = full
             elif Path(f).suffix.lower() in IMAGE_EXTS:
                 src_img[Path(f).name.lower()] = full
 
@@ -205,6 +210,36 @@ def main():
         shutil.copy2(full, IMAGES / dest_name)
         img_route[name] = f"/images/{dest_name}"
         img_route[full.name] = f"/images/{dest_name}"
+
+    # 4b. Copy standalone HTML pages (interactive exercises, exports) verbatim.
+    #     They are served as-is under /pages/<name>.html, outside Starlight.
+    if PAGES.exists():
+        shutil.rmtree(PAGES)
+    PAGES.mkdir(parents=True)
+    html_pages = []
+    seen_digest = set()
+    used_names = set()
+    for low in sorted(src_html):
+        full = src_html[low]
+        data = full.read_bytes()
+        digest = hashlib.md5(data).hexdigest()
+        if digest in seen_digest:
+            # Identical duplicate copies in the vault -> publish only once.
+            continue
+        seen_digest.add(digest)
+        dest_name = safe_segment(full.stem)
+        if dest_name in used_names:
+            dest_name = f"{dest_name}-{digest[:6]}"
+        used_names.add(dest_name)
+        (PAGES / dest_name).mkdir(parents=True, exist_ok=True)
+        (PAGES / dest_name / "index.html").write_bytes(data)
+        m = re.search(r"<title[^>]*>(.*?)</title>", data.decode("utf-8", "ignore"), re.S | re.I)
+        title = re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+        html_pages.append({
+            "title": title or human_title(full.name, {}, "", full.name),
+            "href": f"/pages/{dest_name}/",
+            "source": full.relative_to(VAULT).as_posix(),
+        })
 
     def resolve_link(target: str, current_out: str) -> str:
         import posixpath
@@ -363,6 +398,8 @@ def main():
     (ROOT / "src" / "data").mkdir(exist_ok=True)
     (ROOT / "src" / "data" / "sidebar.json").write_text(
         json.dumps(sidebar_groups, ensure_ascii=False, indent=2), encoding="utf-8")
+    (ROOT / "src" / "data" / "pages.json").write_text(
+        json.dumps(html_pages, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "src" / "data" / "stats.json").write_text(
         json.dumps({"source": str(VAULT), "files": stats["files"], "words": stats["words"],
                     "images": stats["images"], "links": stats["links"],
@@ -372,6 +409,9 @@ def main():
     print(f"Synced {stats['files']} notes, {stats['words']} chars, "
           f"{stats['links']} wikilinks, {stats['images']} images, {stats['callouts']} callouts")
     print("Phase counts:", phases)
+    print(f"HTML pages: {len(html_pages)}")
+    for p in html_pages:
+        print("  PAGE", p["href"], "<-", p["source"])
     print("Unresolved links:", len(stats["broken_links"]))
     for x in stats["broken_links"][:8]:
         print("  LINK", x)
