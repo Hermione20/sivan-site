@@ -10,6 +10,7 @@ const groups = JSON.parse(
 );
 
 export default defineConfig({
+  site: 'https://sivan-vault.1210438366.workers.dev',
   integrations: [
     starlight({
       title: 'Sivan',

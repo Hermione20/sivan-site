@@ -41,8 +41,8 @@ const recent = [...docs]
       支持全文检索、明暗主题与直接打印。
     </p>
     <div class="hero-actions">
-      <a class="action primary" href={cards.find((c) => c.directory === 'phase-1-foundation')?.href ?? '#'}>按阶段开始浏览</a>
-      <a class="action" href={cards.find((c) => c.directory === 'overview')?.href ?? '#'}>阅读总导航</a>
+      <a class="action primary" href={cards.find((c) => c.count > 0)?.href ?? '#'}>开始阅读</a>
+      {recent[0] && <a class="action" href={urlOf(recent[0].id)}>最新文章</a>}
     </div>
   </div>
 
@@ -50,7 +50,7 @@ const recent = [...docs]
     <div class="stat-card"><div class="stat-num">{docs.length}</div><div class="stat-label">总文章</div></div>
     <div class="stat-card"><div class="stat-num">{(words / 10000).toFixed(1)}万</div><div class="stat-label">总字数</div></div>
     <div class="stat-card"><div class="stat-num">{tagSet.size}</div><div class="stat-label">标签</div></div>
-    <div class="stat-card"><div class="stat-num">{stats.links}</div><div class="stat-label">已修复双链</div></div>
+    <div class="stat-card"><div class="stat-num">{stats.links}</div><div class="stat-label">内部双链</div></div>
   </div>
 
   <h2>分类导航</h2>
@@ -75,7 +75,7 @@ const recent = [...docs]
   </ul>
 
   <p class="phase-meta print-hide">
-    内容源：<code>{stats.source}</code> · 运行 <code>npm run sync</code> 可从 Obsidian 重新同步。
+    内容源：Obsidian 笔记库 · 推送后由 Cloudflare 自动同步并构建上线。
   </p>
 
   <style>
