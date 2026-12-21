@@ -48,6 +48,22 @@ export default defineConfig({
           footer: {
             brand: { label: 'Sivan', href: '/' },
             poweredBy: true,
+            links: [
+              { href: '/', label: '笔记', icon: 'home' },
+              { href: '/articles/', label: '文章', icon: 'sparkle' },
+              { href: '/categories/', label: '分类', icon: 'categories' },
+              { href: '/archive/', label: '归档', icon: 'list' },
+              { href: '/tags/', label: '标签', icon: 'bookmark' },
+              { href: '/about/', label: '关于', icon: 'info' },
+            ],
+            rss: true,
+            sitemap: true,
+            socials: [
+              { href: 'https://github.com/Hermione20', label: 'GitHub', icon: 'github' },
+            ],
+            analytics: process.env.PUBLIC_UMAMI_SHARE_URL
+              ? { shareUrl: process.env.PUBLIC_UMAMI_SHARE_URL }
+              : false,
             relatedPosts: { limit: 4 },
           },
         }),
