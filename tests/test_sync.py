@@ -54,3 +54,16 @@ class VaultSync(unittest.TestCase):
         stats = json.loads((self.project / "src/data/stats.json").read_text(encoding="utf-8"))
         self.assertNotIn("source", stats)
         self.assertEqual(stats["files"], 1)
+
+    def test_nav_keeps_original_folder_names(self):
+        folder = self.vault / "嵌入式"
+        folder.mkdir()
+        (folder / "SPI 原理.md").write_text("---\ntitle: SPI 原理\n---\n\n# SPI 原理\n", encoding="utf-8")
+        result = self.sync(self.vault)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        nav = json.loads((self.project / "src/data/nav.json").read_text(encoding="utf-8"))
+        self.assertEqual(nav[0]["label"], "学习笔记")
+        folders = [item for item in nav[0]["items"] if "items" in item]
+        self.assertEqual([f["label"] for f in folders], ["嵌入式"])
+        self.assertEqual(folders[0]["items"][0]["label"], "SPI 原理")
+        self.assertTrue(folders[0]["items"][0]["link"].startswith("/notes/"))

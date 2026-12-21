@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "title": "嵌入式 C｜循环练习册",
+    "href": "/notes/embedded-c/",
+    "date": "2026-12-21",
+    "words": 276,
+    "directory": "notes",
+    "source": "embedded-c.html"
+  }
+]

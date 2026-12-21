@@ -87,6 +87,31 @@ def html_visible_chars(data: bytes) -> int:
     return len(re.sub(r"\s+", "", s))
 
 
+def build_nav(entries, root_label: str):
+    """Build a Starlight sidebar group from published articles.
+
+    Folder labels keep the original Obsidian folder names (e.g. 嵌入式, Q&A)
+    even though the URL slugs stay ASCII-safe; folders come first, then the
+    articles living directly at this level.
+    """
+    tree = {"dirs": {}, "links": []}
+    for e in entries:
+        node = tree
+        for part in [p for p in e["dir"].split("/") if p]:
+            node = node["dirs"].setdefault(part, {"dirs": {}, "links": []})
+        node["links"].append(e)
+
+    def render(node):
+        items = []
+        for name in sorted(node["dirs"], key=lambda s: (s.lower(), s)):
+            items.append({"label": name, "items": render(node["dirs"][name])})
+        for link in sorted(node["links"], key=lambda x: (x.get("order", 1), x["title"])):
+            items.append({"label": link["title"], "link": link["href"]})
+        return items
+
+    return {"label": root_label, "items": render(tree)}
+
+
 def norm(s: str) -> str:
     return s.replace("\\", "/").strip().lower()
 
@@ -189,13 +214,29 @@ def human_title(out_rel: str, meta: dict, body: str, orig_name: str = "") -> str
 
 
 def description_from(body: str) -> str:
-    clean = re.sub(r"^>\s*\[!\w+\].*$", "", body, flags=re.M)
+    clean = re.sub(r"^```[^\n]*\n.*?^```[ \t]*$", "", body, flags=re.M | re.S)
+    clean = re.sub(r"^>\s*\[!\w+\].*$", "", clean, flags=re.M)
+    clean = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", clean)
     clean = re.sub(r"!\[\[[^\]]+\]\]", "", clean)
     clean = re.sub(r"\[\[([^\]|]+)(?:\|[^\]]+)?\]\]", r"\1", clean)
-    clean = re.sub(r"^[#>\-\s*`]+", "", clean, flags=re.M)
+    clean = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", clean)
+    clean = re.sub(r"^[#>\-\s*`|]+", "", clean, flags=re.M)
     clean = re.sub(r"\$\$?[^$]*\$\$?", "", clean)
     clean = re.sub(r"\s+", " ", clean).strip()
     return clean[:110]
+
+
+def strip_title_heading(body: str, title: str) -> str:
+    """Drop a leading H1 that merely repeats the page title.
+
+    Obsidian notes often start with `# Title` equal to the file/frontmatter
+    title; Starlight already renders that title as the page H1.
+    """
+    body = body.lstrip("\r\n")
+    m = re.match(r"^#[ \t]+(.+?)[ \t]*(?:\r?\n|$)", body)
+    if m and re.sub(r"\s+", "", m.group(1)) == re.sub(r"\s+", "", title):
+        return body[m.end():].lstrip("\r\n")
+    return body
 
 
 def main():
@@ -437,6 +478,7 @@ def main():
     stats = {"files": 0, "words": 0, "links": 0, "images": 0, "callouts": 0,
              "broken_links": [], "broken_imgs": []}
     phases = {}
+    nav_md = []
 
     for low, full in sorted(src_md.items()):
         key = low[:-3] if low.endswith(".md") else low
@@ -445,8 +487,16 @@ def main():
         text = strip_empty_leading_fm(raw)
         meta, body = parse_fm(text)
         title = human_title(out_rel, meta, body, full.name)
+        body = strip_title_heading(body, title)
         desc = description_from(body)
         body = convert_body(body, out_rel, stats)
+        rel_orig = full.relative_to(VAULT).as_posix()
+        nav_md.append({
+            "title": title,
+            "href": slug_for(out_rel),
+            "dir": rel_orig.rsplit("/", 1)[0] if "/" in rel_orig else "",
+            "order": 0 if full.name.startswith("_") else 1,
+        })
 
         tags = meta.get("tags", [])
         if isinstance(tags, str):
@@ -487,6 +537,18 @@ def main():
             if p["directory"] == prefix or p["directory"].startswith(prefix + "/")
         ]
     (ROOT / "src" / "data").mkdir(exist_ok=True)
+    nav_entries = list(nav_md) + [
+        {
+            "title": p["title"],
+            "href": p["href"],
+            "dir": p["source"].rsplit("/", 1)[0] if "/" in p["source"] else "",
+            "order": 2,
+        }
+        for p in html_pages
+    ]
+    nav = [build_nav(nav_entries, PHASE_LABELS.get("notes", "学习笔记"))] if nav_entries else []
+    (ROOT / "src" / "data" / "nav.json").write_text(
+        json.dumps(nav, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "src" / "data" / "sidebar.json").write_text(
         json.dumps(sidebar_groups, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "src" / "data" / "pages.json").write_text(

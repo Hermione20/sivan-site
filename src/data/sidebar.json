@@ -1,6 +1,12 @@
 [
   {
     "label": "学习笔记",
-    "directory": "notes"
+    "directory": "notes",
+    "pages": [
+      {
+        "title": "嵌入式 C｜循环练习册",
+        "href": "/notes/embedded-c/"
+      }
+    ]
   }
 ]

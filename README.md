@@ -1,6 +1,6 @@
 # Sivan 知识库
 
-使用 Astro 和 Starlight 构建的中文静态站点。支持 Markdown 笔记、独立 HTML 文章、KaTeX 公式、全文检索和 RSS。
+使用 Astro 和 Starlight 构建的中文静态站点。支持 Markdown 笔记、独立 HTML 文章、KaTeX 公式、Mermaid 图表、全文检索和 RSS。
 
 ## 本地开发
 
@@ -35,7 +35,7 @@ git status --short
 npm run verify
 ```
 
-导入会重建 `src/content/docs/`、`public/images/`、`public/notes/`，并更新 `src/data/` 中的 sidebar、pages 和 stats 三份 JSON。检查新增、修改和删除的文件后一起提交。外部脚本生成的文件不会触发 VS Code 的编辑器保存事件。
+导入会重建 `src/content/docs/`、`public/images/`、`public/notes/`，并更新 `src/data/` 中的 sidebar、nav、pages 和 stats 四份 JSON（`nav.json` 是侧边栏树，目录标签保留 Obsidian 原始文件夹名）。检查新增、修改和删除的文件后一起提交。外部脚本生成的文件不会触发 VS Code 的编辑器保存事件。
 
 ## 检查与发布
 

@@ -261,6 +261,20 @@ main:has(.sv-page) h1#_top {
   font-weight: 600;
 }
 
+/* --- Mermaid diagrams ------------------------------------------------------ */
+
+.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
 /* --- Reading experience --------------------------------------------------- */
 
 .sl-markdown-content {
