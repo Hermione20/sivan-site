@@ -1,0 +1,11 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+---
+
+<script>
+  import { mountCloudFeatures } from '../scripts/cloud-features';
+  document.addEventListener('astro:page-load', mountCloudFeatures);
+  mountCloudFeatures();
+</script>
+
+<DefaultFooter />
