@@ -25,10 +25,240 @@
 
 /* --- Home ----------------------------------------------------------------- */
 
-/* The home page renders its own hero headline, so hide Starlight's plain
-   page title ("首页") above it. */
-main:has(.home) h1#_top {
+/* Custom pages render their own headlines, so hide Starlight's plain page
+   title ("首页", "文章", …) above them. */
+main:has(.home) h1#_top,
+main:has(.sv-page) h1#_top {
   display: none;
+}
+
+/* --- Site footer ---------------------------------------------------------- */
+
+.sivan-footer-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 2.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--sivan-hair);
+  font-size: 0.85rem;
+  color: var(--sl-color-gray-3);
+}
+
+.sivan-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.15rem;
+}
+
+.sivan-footer-links a {
+  color: var(--sl-color-gray-2);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.sivan-footer-links a:hover {
+  color: var(--sl-color-text-accent);
+}
+
+.sivan-footer-copy {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.sivan-footer-copy a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+.sivan-footer-copy a:hover {
+  color: var(--sl-color-text-accent);
+}
+
+/* --- Listing pages (文章 / 分类 / 标签 / 归档 / 关于) ------------------------ */
+
+.sv-page {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 0.5rem 0 1rem;
+}
+
+.sv-page .sv-head {
+  padding: 2rem 0 1.15rem;
+  border-bottom: 1px solid var(--sivan-hair);
+}
+
+.sv-page .sv-head h1 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.75rem, 3.6vw, 2.3rem);
+  font-weight: 680;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--sl-color-text);
+}
+
+.sv-page .sv-head p {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.8;
+  color: var(--sl-color-gray-3);
+}
+
+.sv-page .sv-head code,
+.sv-prose code {
+  padding: 0.1em 0.38em;
+  border: 1px solid var(--sivan-hair);
+  border-radius: 5px;
+  background: var(--sl-color-bg-inline-code, var(--sl-color-gray-6));
+  font-size: 0.86em;
+}
+
+.sv-page .sv-section {
+  margin-top: 2.25rem;
+}
+
+.sv-page .sv-section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0 0 0.2rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--sivan-hair);
+  font-size: 1.08rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  color: var(--sl-color-text);
+}
+
+.sv-page .sv-count {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--sl-color-gray-3);
+}
+
+.sv-page .sv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sv-page .sv-list li {
+  border-bottom: 1px solid var(--sivan-hair);
+}
+
+.sv-page .sv-list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.9rem 0.15rem;
+  color: var(--sl-color-text);
+  text-decoration: none;
+  transition: color 0.15s ease, padding-left 0.15s ease;
+}
+
+.sv-page .sv-list a:hover {
+  color: var(--sl-color-text-accent);
+  padding-left: 0.45rem;
+}
+
+.sv-page .sv-title {
+  font-size: 0.98rem;
+  line-height: 1.6;
+}
+
+.sv-page .sv-date {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--sl-color-gray-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-page .sv-list.dated a {
+  justify-content: flex-start;
+  gap: 1rem;
+}
+
+.sv-page .sv-day {
+  flex: none;
+  width: 3rem;
+  font-size: 0.82rem;
+  color: var(--sl-color-gray-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-page .sv-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 1.4rem 0 0.5rem;
+}
+
+.sv-page .sv-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.38rem 0.85rem;
+  border: 1px solid var(--sivan-hair);
+  border-radius: 999px;
+  font-size: 0.86rem;
+  color: var(--sl-color-text);
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.sv-page .sv-tag:hover {
+  border-color: var(--sl-color-text-accent);
+  color: var(--sl-color-text-accent);
+}
+
+.sv-page .sv-tag span {
+  font-size: 0.74rem;
+  color: var(--sl-color-gray-3);
+}
+
+.sv-page .sv-empty {
+  margin: 1.5rem 0 0;
+  color: var(--sl-color-gray-3);
+  font-size: 0.93rem;
+}
+
+.sv-prose {
+  max-width: 44em;
+  padding-top: 1.6rem;
+}
+
+.sv-prose p,
+.sv-prose li {
+  font-size: 1rem;
+  line-height: 1.95;
+  color: var(--sl-color-text);
+}
+
+.sv-prose p {
+  margin: 0 0 1.1rem;
+}
+
+.sv-prose h2 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.15rem;
+  font-weight: 640;
+  color: var(--sl-color-text);
+}
+
+.sv-prose ul {
+  margin: 0 0 1.1rem;
+  padding-left: 1.25rem;
+}
+
+.sv-prose li {
+  margin: 0.3rem 0;
+}
+
+.sv-prose strong {
+  font-weight: 600;
 }
 
 /* --- Reading experience --------------------------------------------------- */

@@ -1,0 +1,32 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+
+<StarlightPage
+  frontmatter={{ title: '关于', description: '关于本站', tableOfContents: false }}
+  hasSidebar={false}
+>
+  <div class="sv-page">
+    <header class="sv-head">
+      <h1>关于</h1>
+      <p>Sivan · 个人知识库</p>
+    </header>
+    <div class="sv-prose">
+      <p>
+        这里是 Sivan 的个人知识库，用来存放学习过程中整理下来的笔记、问答与练习。
+        内容按主题成册，尽量把零散的理解沉淀成可以反复调用的知识。
+      </p>
+      <p>
+        本站由 <strong>Obsidian</strong> 笔记自动同步生成：每次在 Obsidian 中提交并推送笔记后，
+        <strong>Cloudflare Workers</strong> 会自动重新构建并上线，无需手动发布。
+        页面基于 <strong>Astro</strong> 与 <strong>Starlight</strong> 构建，支持全文检索、明暗主题与直接打印。
+      </p>
+      <h2>内容约定</h2>
+      <ul>
+        <li>笔记使用 Markdown 编写，支持双链、数学公式、提示块（callout）与代码块；</li>
+        <li>独立的 HTML 页面会原样发布，与普通文章一起列出；</li>
+        <li>在笔记顶部的 frontmatter 中写 <code>tags: [标签一, 标签二]</code> 即可按标签归类。</li>
+      </ul>
+    </div>
+  </div>
+</StarlightPage>

@@ -1,0 +1,33 @@
+---
+import Pagination from 'virtual:starlight/components/Pagination';
+
+const year = new Date().getFullYear();
+const LINKS = [
+	{ label: '主页', href: '/' },
+	{ label: '文章', href: '/articles/' },
+	{ label: '分类', href: '/categories/' },
+	{ label: '标签', href: '/tags/' },
+	{ label: '归档', href: '/archive/' },
+	{ label: '关于', href: '/about/' },
+	{ label: 'RSS', href: '/rss.xml' },
+	{ label: '网站地图', href: '/sitemap-index.xml' },
+];
+---
+
+<footer class="sivan-footer">
+	<Pagination />
+	<div class="sivan-footer-inner">
+		<nav class="sivan-footer-links" aria-label="页脚导航">
+			{
+				LINKS.map((l) => (
+					<a href={l.href}>
+						{l.label}
+					</a>
+				))
+			}
+		</nav>
+		<p class="sivan-footer-copy">
+			© {year} Sivan · Powered by <a href="https://starlight.astro.build" target="_blank" rel="noopener">Astro Starlight</a>
+		</p>
+	</div>
+</footer>

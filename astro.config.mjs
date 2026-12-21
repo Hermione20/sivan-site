@@ -30,6 +30,10 @@ export default defineConfig({
         root: { label: '简体中文', lang: 'zh-CN' },
       },
       sidebar,
+      components: {
+        Header: './src/components/Header.astro',
+        Footer: './src/components/Footer.astro',
+      },
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 4 },
       customCss: ['./src/styles/custom.css', 'katex/dist/katex.min.css'],
     }),

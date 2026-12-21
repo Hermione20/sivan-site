@@ -1,0 +1,39 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import groups from '../../data/sidebar.json';
+import { getAllEntries, sortByDateDesc, inDirectory } from '../../lib/content';
+
+const entries = await getAllEntries();
+const cats = groups.map((g: { label: string; directory: string }) => ({
+  label: g.label,
+  directory: g.directory,
+  items: sortByDateDesc(entries.filter((e) => inDirectory(e, g.directory))),
+}));
+---
+
+<StarlightPage
+  frontmatter={{ title: '分类', description: '按笔记目录浏览全部分类', tableOfContents: false }}
+  hasSidebar={false}
+>
+  <div class="sv-page">
+    <header class="sv-head">
+      <h1>分类</h1>
+      <p>按 Obsidian 笔记目录自动归类，共 {cats.length} 个分类。</p>
+    </header>
+    {cats.map((c) => (
+      <section class="sv-section">
+        <h2>{c.label}<span class="sv-count">{c.items.length} 篇</span></h2>
+        <ul class="sv-list">
+          {c.items.map((e) => (
+            <li>
+              <a href={e.href}>
+                <span class="sv-title">{e.title}</span>
+                <span class="sv-date">{e.date}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</StarlightPage>

@@ -1,0 +1,40 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getAllEntries, sortByDateDesc } from '../../lib/content';
+
+const entries = sortByDateDesc(await getAllEntries());
+const years = new Map<string, typeof entries>();
+for (const e of entries) {
+  const y = e.date ? e.date.slice(0, 4) : '未标注日期';
+  const list = years.get(y) ?? [];
+  list.push(e);
+  years.set(y, list);
+}
+---
+
+<StarlightPage
+  frontmatter={{ title: '归档', description: '按年份归档的全部文章', tableOfContents: false }}
+  hasSidebar={false}
+>
+  <div class="sv-page">
+    <header class="sv-head">
+      <h1>归档</h1>
+      <p>共 {entries.length} 篇，按年份归档。</p>
+    </header>
+    {[...years.entries()].map(([year, items]) => (
+      <section class="sv-section">
+        <h2>{year}<span class="sv-count">{items.length} 篇</span></h2>
+        <ul class="sv-list dated">
+          {items.map((e) => (
+            <li>
+              <a href={e.href}>
+                <span class="sv-day">{e.date ? e.date.slice(5) : '—'}</span>
+                <span class="sv-title">{e.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</StarlightPage>

@@ -3,45 +3,16 @@ import { getCollection } from 'astro:content';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import groups from '../data/sidebar.json';
 import stats from '../data/stats.json';
-import pages from '../data/pages.json';
-
-type Entry = { title: string; href: string; date: string; words: number; directory: string };
+import { getAllEntries, sortByDateDesc, inDirectory, urlOf, type Entry } from '../lib/content';
 
 const docs = await getCollection('docs');
-const urlOf = (id: string) => '/' + id.replace(/\.mdx?$/, '').toLowerCase() + '/';
-
-const mdEntries: Entry[] = docs.map((d) => {
-  const id = d.id.replace(/\.mdx?$/, '').toLowerCase();
-  const dir = id.includes('/') ? id.slice(0, id.lastIndexOf('/')) : '';
-  return {
-    title: d.data.title,
-    href: urlOf(d.id),
-    date: String(d.data.pubDate ?? ''),
-    words: d.body?.length ?? 0,
-    directory: dir,
-  };
-});
-
-const htmlEntries: Entry[] = pages.map(
-  (p: { title: string; href: string; date?: string; words?: number; directory?: string }) => ({
-    title: p.title,
-    href: p.href,
-    date: p.date ?? '',
-    words: p.words ?? 0,
-    directory: p.directory ?? '',
-  }),
-);
-
 // Markdown notes and standalone HTML articles are treated the same everywhere.
-const entries: Entry[] = [...mdEntries, ...htmlEntries];
+const entries: Entry[] = await getAllEntries();
 const totalWords = entries.reduce((sum, e) => sum + e.words, 0);
 const tagSet = new Set(docs.flatMap((d) => (d.data.tags ?? []) as string[]));
 
-const inGroup = (e: Entry, directory: string) =>
-  e.directory === directory || e.directory.startsWith(directory + '/');
-
 const cards = groups.map((g: { label: string; directory: string }) => {
-  const items = entries.filter((e) => inGroup(e, g.directory));
+  const items = entries.filter((e) => inDirectory(e, g.directory));
   const groupDocs = docs.filter((d) => d.id.startsWith(g.directory + '/'));
   const overview = groupDocs.find((d) => /_phase-overview|_week-overview|_moc|_learning_guide/.test(d.id));
   const first = overview ?? groupDocs[0];
@@ -53,9 +24,7 @@ const cards = groups.map((g: { label: string; directory: string }) => {
   };
 });
 
-const recent = [...entries]
-  .sort((a, b) => (b.date || '0000').localeCompare(a.date || '0000'))
-  .slice(0, 12);
+const recent = sortByDateDesc(entries).slice(0, 12);
 
 const startHref = cards.find((c) => c.count > 0)?.href ?? '#';
 const latest = recent[0];
@@ -116,7 +85,6 @@ const latest = recent[0];
       </ul>
     </section>
 
-    <p class="foot">内容源：Obsidian 笔记库 · 推送后由 Cloudflare 自动同步构建</p>
   </div>
 
   <style>

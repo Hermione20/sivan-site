@@ -1,0 +1,28 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { getAllEntries, sortByDateDesc } from '../../lib/content';
+
+const entries = sortByDateDesc(await getAllEntries());
+---
+
+<StarlightPage
+  frontmatter={{ title: '文章', description: '全部文章列表', tableOfContents: false }}
+  hasSidebar={false}
+>
+  <div class="sv-page">
+    <header class="sv-head">
+      <h1>文章</h1>
+      <p>共 {entries.length} 篇，按更新日期排列。</p>
+    </header>
+    <ul class="sv-list">
+      {entries.map((e) => (
+        <li>
+          <a href={e.href}>
+            <span class="sv-title">{e.title}</span>
+            <span class="sv-date">{e.date}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</StarlightPage>

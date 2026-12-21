@@ -1,0 +1,64 @@
+---
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { urlOf } from '../../lib/content';
+
+const docs = await getCollection('docs');
+
+type Tagged = { title: string; href: string; date: string };
+const byTag = new Map<string, Tagged[]>();
+for (const d of docs) {
+  const tags = (d.data.tags ?? []) as string[];
+  for (const t of tags) {
+    const list = byTag.get(t) ?? [];
+    list.push({ title: d.data.title, href: urlOf(d.id), date: String(d.data.pubDate ?? '') });
+    byTag.set(t, list);
+  }
+}
+const tags = [...byTag.entries()]
+  .map(([name, items]) => ({
+    name,
+    items: [...items].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+  }))
+  .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
+---
+
+<StarlightPage
+  frontmatter={{ title: '标签', description: '按标签浏览文章', tableOfContents: false }}
+  hasSidebar={false}
+>
+  <div class="sv-page">
+    <header class="sv-head">
+      <h1>标签</h1>
+      <p>在笔记顶部的 frontmatter 写 <code>tags: [标签一, 标签二]</code>，推送后会自动归类到这里。</p>
+    </header>
+    {tags.length === 0 ? (
+      <p class="sv-empty">还没有任何标签。</p>
+    ) : (
+      <>
+        <div class="sv-tags">
+          {tags.map((t) => (
+            <a class="sv-tag" href={`#tag-${encodeURIComponent(t.name)}`}>
+              {t.name}<span>{t.items.length}</span>
+            </a>
+          ))}
+        </div>
+        {tags.map((t) => (
+          <section class="sv-section" id={`tag-${encodeURIComponent(t.name)}`}>
+            <h2>{t.name}<span class="sv-count">{t.items.length} 篇</span></h2>
+            <ul class="sv-list">
+              {t.items.map((e) => (
+                <li>
+                  <a href={e.href}>
+                    <span class="sv-title">{e.title}</span>
+                    <span class="sv-date">{e.date}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </>
+    )}
+  </div>
+</StarlightPage>
