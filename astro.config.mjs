@@ -20,7 +20,7 @@ const sidebar = groups.map((g) => ({
 }));
 
 export default defineConfig({
-  site: 'https://sivan-vault.1210438366.workers.dev',
+  site: 'https://tcsivan.asia',
   integrations: [
     starlight({
       title: 'Sivan',
