@@ -10,6 +10,7 @@ import re
 import shutil
 import json
 import hashlib
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +50,41 @@ PHASE_LABELS = {
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 HTML_EXTS = {".html", ".htm"}
-PAGES = ROOT / "public" / "pages"
+PAGES = ROOT / "public"
+ARTICLES = PAGES / "notes"  # generated output root for standalone HTML articles
+
+# Small floating "back to home" pill appended to standalone HTML articles so
+# they behave like the rest of the site. Hidden when printing.
+HOME_PILL = (
+    '<a class="sivan-home" href="/" aria-label="返回 Sivan 首页">'
+    '<span aria-hidden="true">\u2190</span> Sivan</a>'
+    '<style>.sivan-home{position:fixed;right:18px;bottom:18px;z-index:60;display:inline-flex;'
+    'align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:rgba(17,24,39,.68);'
+    'color:#fff;font:500 13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;'
+    'letter-spacing:.02em;box-shadow:0 6px 20px rgba(0,0,0,.16);-webkit-backdrop-filter:blur(8px);'
+    'backdrop-filter:blur(8px);opacity:.82;transition:opacity .15s ease}.sivan-home:hover{opacity:1}'
+    '@media print{.sivan-home{display:none}}</style>'
+)
+
+
+def inject_home_pill(data: bytes) -> bytes:
+    s = data.decode("utf-8", "ignore")
+    if 'class="sivan-home"' in s:
+        return data
+    if re.search(r"</body\s*>", s, re.I):
+        s = re.sub(r"</body\s*>", lambda m: HOME_PILL + m.group(0), s, count=1, flags=re.I)
+    else:
+        s = s + HOME_PILL
+    return s.encode("utf-8")
+
+
+def html_visible_chars(data: bytes) -> int:
+    """Approximate readable character count (tags/scripts/styles stripped)."""
+    s = data.decode("utf-8", "ignore")
+    s = re.sub(r"<(script|style|template)\b.*?</\1>", " ", s, flags=re.S | re.I)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = s.replace("&nbsp;", " ")
+    return len(re.sub(r"\s+", "", s))
 
 
 def norm(s: str) -> str:
@@ -211,34 +246,56 @@ def main():
         img_route[name] = f"/images/{dest_name}"
         img_route[full.name] = f"/images/{dest_name}"
 
-    # 4b. Copy standalone HTML pages (interactive exercises, exports) verbatim.
-    #     They are served as-is under /pages/<name>.html, outside Starlight.
-    if PAGES.exists():
-        shutil.rmtree(PAGES)
-    PAGES.mkdir(parents=True)
+    # 4b. Publish standalone HTML pages as regular articles.
+    #     They keep their own styles and scripts (served verbatim) but live in
+    #     the same /notes/... route tree as markdown notes, get listed on the
+    #     home page and in the sidebar exactly like notes.
+    if ARTICLES.exists():
+        shutil.rmtree(ARTICLES)
+    ARTICLES.mkdir(parents=True)
+    md_routes = {
+        "/" + out_rel[:-3].lower() + "/"
+        for out_rel in set(out_by_src.values())
+        if out_rel.endswith(".md")
+    }
     html_pages = []
     seen_digest = set()
-    used_names = set()
+    used_routes = set()
     for low in sorted(src_html):
         full = src_html[low]
         data = full.read_bytes()
         digest = hashlib.md5(data).hexdigest()
         if digest in seen_digest:
-            # Identical duplicate copies in the vault -> publish only once.
+            # Identical duplicate copies in the vault (e.g. the same page saved
+            # twice by Obsidian) -> publish only the first one.
             continue
         seen_digest.add(digest)
-        dest_name = safe_segment(full.stem)
-        if dest_name in used_names:
-            dest_name = f"{dest_name}-{digest[:6]}"
-        used_names.add(dest_name)
-        (PAGES / dest_name).mkdir(parents=True, exist_ok=True)
-        (PAGES / dest_name / "index.html").write_bytes(data)
+        rel = full.relative_to(VAULT).as_posix()
+        parts = rel.split("/")
+        out_parts = [safe_segment(p) for p in parts[:-1]] + [safe_segment(full.stem)]
+        slug = "/".join(out_parts).lower()
+        route = f"/notes/{slug}/"
+        if route in md_routes or route in used_routes:
+            slug = f"{slug}-{digest[:6]}"
+            route = f"/notes/{slug}/"
+        used_routes.add(route)
+        out_dir = PAGES / route.strip("/")
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "index.html").write_bytes(inject_home_pill(data))
         m = re.search(r"<title[^>]*>(.*?)</title>", data.decode("utf-8", "ignore"), re.S | re.I)
         title = re.sub(r"\s+", " ", m.group(1)).strip() if m else ""
+        parent = slug.rsplit("/", 1)[0] if "/" in slug else ""
+        try:
+            date = datetime.fromtimestamp(full.stat().st_mtime).strftime("%Y-%m-%d")
+        except OSError:
+            date = ""
         html_pages.append({
             "title": title or human_title(full.name, {}, "", full.name),
-            "href": f"/pages/{dest_name}/",
-            "source": full.relative_to(VAULT).as_posix(),
+            "href": route,
+            "date": date,
+            "words": html_visible_chars(data),
+            "directory": "notes/" + parent if parent else "notes",
+            "source": rel,
         })
 
     def resolve_link(target: str, current_out: str) -> str:
@@ -395,6 +452,14 @@ def main():
     for key, label in PHASE_LABELS.items():
         if (DOCS / key).is_dir():
             sidebar_groups.append({"label": label, "directory": key})
+    # HTML articles join the same sidebar groups as notes, as plain links.
+    for g in sidebar_groups:
+        prefix = g["directory"].rstrip("/")
+        g["pages"] = [
+            {"title": p["title"], "href": p["href"]}
+            for p in html_pages
+            if p["directory"] == prefix or p["directory"].startswith(prefix + "/")
+        ]
     (ROOT / "src" / "data").mkdir(exist_ok=True)
     (ROOT / "src" / "data" / "sidebar.json").write_text(
         json.dumps(sidebar_groups, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -406,12 +471,12 @@ def main():
                     "callouts": stats["callouts"], "phases": phases},
                    ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"Synced {stats['files']} notes, {stats['words']} chars, "
-          f"{stats['links']} wikilinks, {stats['images']} images, {stats['callouts']} callouts")
+    print(f"Synced {stats['files']} notes (+ {len(html_pages)} standalone HTML articles), "
+          f"{stats['words']} chars, {stats['links']} wikilinks, "
+          f"{stats['images']} images, {stats['callouts']} callouts")
     print("Phase counts:", phases)
-    print(f"HTML pages: {len(html_pages)}")
     for p in html_pages:
-        print("  PAGE", p["href"], "<-", p["source"])
+        print("  ARTICLE", p["href"], "<-", p["source"])
     print("Unresolved links:", len(stats["broken_links"]))
     for x in stats["broken_links"][:8]:
         print("  LINK", x)
