@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SivanPage from '../../components/SivanPage.astro';
 import { urlOf } from '../../lib/content';
 
 const docs = await getCollection('docs');
@@ -23,11 +23,10 @@ const tags = [...byTag.entries()]
   .sort((a, b) => b.items.length - a.items.length || a.name.localeCompare(b.name));
 ---
 
-<StarlightPage
-  frontmatter={{ title: '标签', description: '按标签浏览文章', tableOfContents: false }}
-  hasSidebar={false}
+<SivanPage
+  frontmatter={{ title: '标签', description: '按标签浏览文章' }}
 >
-  <div class="sv-page">
+  <div class="sv-page not-content">
     <header class="sv-head">
       <h1>标签</h1>
       <p>在笔记顶部的 frontmatter 写 <code>tags: [标签一, 标签二]</code>，推送后会自动归类到这里。</p>
@@ -61,4 +60,4 @@ const tags = [...byTag.entries()]
       </>
     )}
   </div>
-</StarlightPage>
+</SivanPage>

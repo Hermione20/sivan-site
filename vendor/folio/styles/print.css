@@ -1,0 +1,840 @@
+@import "./callout.css";
+@import "./scrollbar.css";
+
+/* ==========================================================================
+   Starlight Folio — Standalone Print Shell Stylesheet
+
+   Self-contained styles for the `/print/[...slug]` shell (which bypasses the
+   Starlight page layout and therefore does not receive Starlight's default CSS).
+   - Screen preview synchronizes with Folio's 4 themes (gray / green / cream / dark).
+   - The sheet surface (`.print-sheet`) remains white paper with neutral dark ink.
+   - `@media print` forces pure `#fff` background, `#000` ink, disables
+     `content-visibility`, hides interactive toolbars, and preserves multi-page
+     table headers and card break boundaries.
+   ========================================================================== */
+
+:root {
+  /* Neutral paper tokens */
+  --sl-color-bg: #ffffff;
+  --sl-color-fg: #1a1a1a;
+  --sl-color-bg-accent: #1a1a1a;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-white: #1a1a1a;
+  --sl-color-gray-1: #1a1a1a;
+  --sl-color-gray-2: #3f3f3f;
+  --sl-color-gray-3: #5f5f5f;
+  --sl-color-gray-4: #8a8a8a;
+  --sl-color-gray-5: #d9d9d9;
+  --sl-color-gray-6: #f6f6f6;
+  --sl-color-gray-7: #fafafa;
+
+  /* Accent and semantic tokens for badges, asides, and figures */
+  --sl-color-accent: hsl(226, 35%, 48%);
+  --sl-color-accent-low: hsl(226, 40%, 92%);
+  --sl-color-accent-high: hsl(226, 40%, 30%);
+  --sl-color-text-accent: hsl(226, 35%, 48%);
+  --sl-color-green: hsl(101, 35%, 45%);
+  --sl-color-green-low: hsl(101, 40%, 91%);
+  --sl-color-green-high: hsl(101, 35%, 26%);
+  --sl-color-orange: hsl(41, 55%, 52%);
+  --sl-color-orange-low: hsl(41, 65%, 90%);
+  --sl-color-orange-high: hsl(41, 60%, 31%);
+  --sl-color-blue: hsl(200, 42%, 39%);
+  --sl-color-blue-low: hsl(200, 45%, 92%);
+  --sl-color-blue-high: hsl(200, 48%, 27%);
+  --sl-color-purple: hsl(281, 28%, 58%);
+  --sl-color-purple-low: hsl(281, 38%, 92%);
+  --sl-color-purple-high: hsl(281, 30%, 28%);
+  --sl-color-red: hsl(339, 48%, 45%);
+  --sl-color-red-low: hsl(339, 50%, 91%);
+  --sl-color-red-high: hsl(339, 48%, 38%);
+  --sl-color-hairline-light: #d9d9d9;
+  --sl-shadow-sm: 0 1px 2px hsla(0, 0%, 4%, 0.08);
+
+  /* Dedicated print typography roles derived from the single Folio font config.
+   * Deliberately separate from screen Kit tokens so prose, headings, UI controls,
+   * Kit components, and code blocks remain visually consistent in preview & PDF. */
+  --folio-print-font-body:
+    var(--folio-font-latin, "Folio Maple Mono"),
+    var(
+      --folio-font-cjk,
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Microsoft YaHei",
+      "Noto Sans CJK SC",
+      sans-serif
+    ),
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --folio-print-font-heading: var(--folio-print-font-body);
+  --folio-print-font-ui:
+    "Folio Latin Sans", var(--folio-font-cjk, "PingFang SC", "Microsoft YaHei", sans-serif),
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+  --folio-print-font-mono: var(
+    --folio-font-mono,
+    "Folio Maple Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace
+  );
+
+  /* Bridge Starlight, Expressive Code, and Kit tokens cleanly into the print shell */
+  --sl-font: var(--folio-print-font-body);
+  --sl-font-system: var(--folio-print-font-ui);
+  --sl-font-mono: var(--folio-print-font-mono);
+  --sl-font-system-mono: var(--folio-print-font-mono);
+  --__sl-font: var(--folio-print-font-body);
+  --__sl-font-mono: var(--folio-print-font-mono);
+  --sl-text-code: 0.88em;
+  --ec-codeFontFml: var(--folio-print-font-mono);
+  --ec-uiFontFml: var(--folio-print-font-ui);
+
+  /* Radius and motion scale */
+  --folio-radius-xs: 4px;
+  --folio-radius-sm: 6px;
+  --folio-radius-md: 8px;
+  --folio-radius-lg: 12px;
+  --folio-radius-xl: 16px;
+  --folio-radius-full: 9999px;
+  --folio-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --folio-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Screen preview chrome variables (default: gray) */
+  --pp-bg: #f4f5f6;
+  --pp-panel: #ffffff;
+  --pp-paper: #ffffff;
+  --pp-fg: #191c1f;
+  --pp-muted: #e7ebee;
+  --pp-border: #d1d6db;
+  --pp-border-strong: #333333;
+  --pp-th-bg: rgba(0, 0, 0, 0.04);
+  --pp-card: #ffffff;
+  --pp-accent: hsl(226, 35%, 48%);
+  --pp-accent-text: hsl(226, 35%, 48%);
+  --pp-muted-fg: #535c65;
+
+  /* Shell surface aliases */
+  --border: var(--pp-border);
+  --foreground: var(--pp-fg);
+  --background: var(--pp-bg);
+  --muted: var(--pp-muted);
+  --muted-foreground: var(--pp-muted-fg);
+  --accent: var(--pp-accent);
+  --accent-foreground: #ffffff;
+}
+
+/* Lock paper surface & Kit typography tokens regardless of preview chrome theme */
+.print-sheet {
+  --border: #d9d9d9;
+  --foreground: #1a1a1a;
+  --background: #ffffff;
+  --muted: #f2f2f2;
+  --muted-foreground: #5f5f5f;
+  --accent: hsl(226, 35%, 48%);
+  --accent-foreground: #ffffff;
+  --pp-muted-fg: #5f5f5f;
+  --pp-fg: #1a1a1a;
+  --folio-kit-font-sans: var(--folio-print-font-body);
+  --folio-kit-font-mono: var(--folio-print-font-mono);
+  font-family: var(--folio-print-font-body);
+}
+
+body:has(#print-root) {
+  margin: 0;
+  background: var(--pp-bg);
+  color: var(--pp-fg);
+  font-family: var(--folio-print-font-body);
+}
+
+/* Uniform UI typography across topbar, settings drawer, links, and form controls */
+#print-root .print-topbar,
+#print-root .print-settings-drawer,
+#print-root .print-settings-panel,
+#print-root button,
+#print-root input,
+#print-root select,
+#print-root textarea,
+#print-root .print-btn {
+  font-family: var(--folio-print-font-ui);
+}
+
+.print-doc-title,
+.print-appendix-title,
+.print-doc-body h1,
+.print-doc-body h2,
+.print-doc-body h3,
+.print-doc-body h4,
+.print-doc-body h5,
+.print-doc-body h6 {
+  font-family: var(--folio-print-font-heading);
+}
+
+.print-settings-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--pp-fg);
+}
+
+.print-section-label {
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  color: var(--pp-muted-fg);
+}
+
+.print-col-seg {
+  margin-top: 0.25rem;
+}
+
+/* ===== Paper prose typography ===== */
+.print-doc-body h1 {
+  font-size: 1.6em;
+  line-height: 1.3;
+  margin-block: 1.4em 0.6em;
+}
+
+.print-doc-body h2 {
+  font-size: 1.35em;
+  line-height: 1.3;
+  margin-block: 1.2em 0.5em;
+}
+
+.print-doc-body h3 {
+  font-size: 1.15em;
+  margin-block: 1em 0.4em;
+}
+
+.print-doc-body h4,
+.print-doc-body h5,
+.print-doc-body h6 {
+  font-size: 1em;
+  font-weight: 700;
+  margin-block: 0.9em 0.35em;
+}
+
+.print-doc-body p {
+  margin-block: 0 0.35em;
+}
+
+.print-doc-body ul,
+.print-doc-body ol {
+  margin-block: 0.35em;
+  padding-inline-start: 1.6em;
+}
+
+.print-doc-body ol.sl-steps {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.print-doc-body li > p {
+  margin-block: 0.15em;
+}
+
+.print-doc-body blockquote {
+  margin-inline: 0;
+  margin-block: calc(var(--print-block-gap, 1.3em) * 0.85);
+  padding-inline: 0.9em;
+  border-inline-start: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+
+.print-doc-body :is(p, li, blockquote) {
+  orphans: 3;
+  widows: 3;
+}
+
+.print-doc-body [data-print-leadin="1"] {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.print-doc-body hr {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  margin-block: 1.5em;
+}
+
+.print-doc-body .folio-table-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin-inline: auto;
+  margin-block: 0.6em;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--folio-radius-md);
+  background: var(--background);
+}
+
+.print-doc-body .folio-table-wrap > table {
+  display: table;
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: max(11px, calc(var(--print-font-size, 12pt) - 2px));
+  line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-doc-body .folio-table-wrap [style*="nowrap"] {
+  white-space: normal !important;
+}
+
+.print-doc-body .folio-table-wrap > table.folio-table--fixed {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.print-doc-body .folio-table-wrap th,
+.print-doc-body .folio-table-wrap td {
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  padding: 0.34em 0.55em;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.print-doc-body .folio-table-wrap th {
+  background: var(--muted);
+  font-weight: 600;
+  vertical-align: middle;
+  border-block-end: 1px solid var(--border);
+}
+
+.print-doc-body .folio-table-wrap th:first-child,
+.print-doc-body .folio-table-wrap td:first-child {
+  border-inline-start: none;
+}
+
+.print-doc-body .folio-table-wrap tr:has(> [rowspan]) + tr > :is(th, td):first-child {
+  border-inline-start: 1px solid var(--border);
+}
+
+.print-doc-body .folio-table-wrap > table:has([rowspan]) {
+  border-collapse: collapse;
+  border-style: hidden;
+}
+
+.print-doc-body .folio-table-wrap > table:has([rowspan]) :is(th, td) {
+  border: 1px solid var(--border);
+}
+
+.print-doc-body .folio-table-wrap th:not(tr:last-child *),
+.print-doc-body .folio-table-wrap td:not(tr:last-child *) {
+  border-block-end: 1px solid var(--border);
+}
+
+.print-doc-body .folio-table-wrap > table.folio-table--dense :is(th, td) {
+  padding: 0.32em 0.45em;
+}
+
+/* Fallback for unwrapped tables (excluding print answers tables) */
+.print-doc-body table:not(.folio-table-wrap > table):not(.print-answers-table) {
+  width: 100%;
+  max-width: 100%;
+  border-collapse: collapse;
+  font-size: max(11px, calc(var(--print-font-size, 12pt) - 2px));
+  line-height: 1.42;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-doc-body table:not(.folio-table-wrap > table):not(.print-answers-table) th,
+.print-doc-body table:not(.folio-table-wrap > table):not(.print-answers-table) td {
+  border: 1px solid var(--border);
+  padding: 0.34em 0.55em;
+  text-align: start;
+  vertical-align: top;
+}
+
+.print-doc-body table:not(.folio-table-wrap > table):not(.print-answers-table) th {
+  background: var(--muted);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.print-doc-body :not(pre) > code {
+  font-family: var(--folio-print-font-mono);
+  font-size: 0.88em;
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.35em;
+}
+
+.print-doc-body pre,
+.print-doc-body code,
+.print-doc-body kbd,
+.print-doc-body samp,
+.print-doc-body .folio-code-code,
+.print-doc-body .folio-code-line {
+  font-family: var(--folio-print-font-mono) !important;
+}
+
+.print-doc-body pre {
+  font-size: 0.85em;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+}
+
+.print-doc-body .expressive-code .frame {
+  --code-background: var(--sl-color-gray-7);
+}
+
+.print-doc-body .folio-code {
+  background: var(--sl-color-gray-7);
+}
+
+.print-doc-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.print-doc-body [data-print-img-block="1"] {
+  margin-block: calc(var(--print-block-gap, 1.3em) * 0.7);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-doc-body [data-print-img-block="1"]:not(:has(img[data-print-img-kind="small"])) {
+  text-align: center;
+}
+
+/* Adaptive print image sizing tiers (classified at runtime by naturalWidth / naturalHeight) */
+.print-doc-body img[data-print-img-kind="small"] {
+  width: auto;
+  max-width: 100%;
+}
+
+.print-doc-body img[data-print-img-kind="wide"] {
+  width: auto;
+  max-width: min(100%, calc(100% * var(--print-img-scale, 1)));
+  max-height: calc(155mm * var(--print-img-scale, 1));
+}
+
+.print-doc-body img[data-print-img-kind="square"] {
+  width: auto;
+  max-width: min(100%, calc(76% * var(--print-img-scale, 1)));
+  max-height: calc(125mm * var(--print-img-scale, 1));
+}
+
+.print-doc-body img[data-print-img-kind="portrait"] {
+  width: auto;
+  max-width: min(100%, calc(82% * var(--print-img-scale, 1)));
+  max-height: calc(134mm * var(--print-img-scale, 1));
+}
+
+.print-doc-body img[data-print-img-kind="tall"] {
+  width: auto;
+  max-width: min(100%, calc(88% * var(--print-img-scale, 1)));
+  max-height: calc(228mm * var(--print-img-scale, 1));
+}
+
+/* Multi-column print: keep column width natural, cap height only */
+#print-root:is([data-print-columns="2"], [data-print-columns="3"])
+  .print-doc-body
+  img:is(
+    [data-print-img-kind="wide"],
+    [data-print-img-kind="square"],
+    [data-print-img-kind="portrait"],
+    [data-print-img-kind="tall"]
+  ) {
+  max-width: 100%;
+  max-height: calc(125mm * var(--print-img-scale, 1));
+}
+
+/* Full-width tier: fill column width up to A4 printable height */
+#print-root[data-print-img-size="full"]
+  .print-doc-body
+  img:is(
+    [data-print-img-kind="wide"],
+    [data-print-img-kind="square"],
+    [data-print-img-kind="portrait"],
+    [data-print-img-kind="tall"]
+  ) {
+  max-width: 100%;
+  max-height: 248mm;
+}
+
+.print-doc-body .folio-mermaid svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: calc(148mm * var(--print-img-scale, 1));
+  height: auto;
+  margin-inline: auto;
+}
+
+#print-root[data-print-img-size="full"] .print-doc-body .folio-mermaid svg {
+  max-height: 240mm;
+}
+
+.print-doc-body a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.print-doc-body
+  :is(.kit-accordion-item-body, .folio-encrypted-content, .sl-steps)
+  a:not(.folio-button):not(.folio-btn):not(.folio-card):not(.sl-link-card):not(
+    .folio-github-card
+  ):not(.folio-bili-card):not(.folio-dropdown-item):not(.folio-heading-anchor) {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 3px;
+}
+
+/* 8-color paper-safe highlighters in /print/ */
+.print-doc-body mark.folio-mark {
+  padding: 0.04em 0.28em;
+  border-radius: 3px;
+  background: #fed7aa;
+  color: var(--sl-color-fg, #1a1a1a);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-doc-body mark.folio-mark--yellow {
+  background: #fef08a;
+}
+
+.print-doc-body mark:is(.folio-mark--orange, .folio-mark--caution, .folio-mark--warn) {
+  background: #fed7aa;
+}
+
+.print-doc-body mark:is(.folio-mark--blue, .folio-mark--info) {
+  background: #bae6fd;
+}
+
+.print-doc-body mark.folio-mark--cyan {
+  background: #a5f3fc;
+}
+
+.print-doc-body mark:is(.folio-mark--green, .folio-mark--tip) {
+  background: #bbf7d0;
+}
+
+.print-doc-body mark:is(.folio-mark--purple, .folio-mark--note) {
+  background: #e9d5ff;
+}
+
+.print-doc-body mark:is(.folio-mark--red, .folio-mark--danger) {
+  background: #fecdd3;
+}
+
+.print-doc-body mark.folio-mark--accent {
+  background: #c7d2fe;
+}
+
+/* Starlight aside (:::note / :::tip / :::caution / :::danger) is styled by @import "./callout.css" above. */
+
+/* Cards break safety (timelines break per-item instead of whole-container clipping) */
+.print-doc-body .kit-card-layout,
+.print-doc-body .sl-link-card,
+.print-doc-body .folio-bili-card,
+.print-doc-body .folio-github-card,
+.print-doc-body .folio-preview,
+.print-doc-body .folio-mermaid,
+.print-doc-body .folio-code {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-doc-body .folio-card-grid {
+  display: block;
+  column-count: 2;
+  column-gap: 0.75rem;
+  margin-block: 0.75em 0;
+}
+
+.print-doc-body .folio-card-grid--cols-3 {
+  column-count: 3;
+}
+
+/* Avoid nested multi-column fragmentation when the print sheet itself is set to 2 or 3 columns. */
+#print-root[data-print-columns="2"] .print-doc-body .folio-card-grid,
+#print-root[data-print-columns="3"] .print-doc-body .folio-card-grid {
+  column-count: 1;
+}
+
+.print-doc-body .folio-card-grid > *,
+.print-doc-body .folio-card-grid > .kit-card-layout {
+  margin: 0 0 0.75rem;
+  inline-size: 100%;
+  max-width: 100%;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.print-doc-body .folio-timeline {
+  --tl-v-axis-x: 5.9rem;
+  --tl-v-year-w: 4.9rem;
+  --tl-v-card-gap: 7.3rem;
+  --tl-dot-size: 7px;
+  margin-block: 0.75em;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md);
+  break-inside: auto;
+  page-break-inside: auto;
+}
+
+.print-doc-body .folio-timeline__toolbar {
+  display: none !important;
+}
+
+.print-doc-body .folio-timeline__scroll {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.print-doc-body .folio-timeline__track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 1.25rem 1rem 0.25rem 0;
+  list-style: none;
+}
+
+.print-doc-body .folio-timeline__track::before {
+  content: "";
+  position: absolute;
+  left: var(--tl-v-axis-x);
+  right: auto;
+  top: 1.5rem;
+  bottom: 1.5rem;
+  width: 1px;
+  height: auto;
+  background: var(--sl-color-gray-4);
+}
+
+.print-doc-body .folio-timeline__item {
+  position: relative;
+  flex: 0 0 auto;
+  display: block;
+  min-width: 0;
+  padding: 0 0 0.85rem;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.print-doc-body .folio-timeline__year {
+  position: absolute;
+  top: 50%;
+  left: 0.25rem;
+  right: auto;
+  width: var(--tl-v-year-w);
+  transform: translateY(-50%);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.print-doc-body .folio-timeline__dot {
+  position: absolute;
+  top: calc(50% - var(--tl-dot-size) / 2);
+  left: calc(var(--tl-v-axis-x) - var(--tl-dot-size) / 2);
+  width: var(--tl-dot-size);
+  height: var(--tl-dot-size);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.print-doc-body .folio-timeline__tick {
+  position: absolute;
+  top: 50%;
+  left: var(--tl-v-axis-x);
+  width: calc(var(--tl-v-card-gap) - var(--tl-v-axis-x));
+  height: 1px;
+  transform: none;
+  background: var(--border);
+}
+
+.print-doc-body .folio-timeline__card {
+  margin: 0 0 0 var(--tl-v-card-gap);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  font-size: 0.9em;
+  line-height: 1.55;
+  text-align: start;
+}
+
+.print-doc-body .folio-timeline__card strong {
+  display: block;
+  font-weight: 600;
+}
+
+.print-doc-body .folio-timeline__card span {
+  color: var(--sl-color-gray-2);
+}
+
+/* ===== Screen preview 4 themes (gray / green / cream / dark) ===== */
+@media screen {
+  :root[data-theme="gray"] {
+    --pp-bg: #f4f5f6;
+    --pp-panel: #ffffff;
+    --pp-fg: #191c1f;
+    --pp-muted: #e7ebee;
+    --pp-border: #d1d6db;
+    --pp-border-strong: #333333;
+    --pp-th-bg: rgba(0, 0, 0, 0.04);
+    --pp-card: #ffffff;
+    --pp-accent: hsl(226, 35%, 48%);
+    --pp-accent-text: hsl(226, 35%, 48%);
+    --pp-muted-fg: #535c65;
+  }
+
+  :root[data-theme="green"] {
+    --pp-bg: #eef5eb;
+    --pp-panel: #f7fbf5;
+    --pp-fg: #1b1f19;
+    --pp-muted: #e6ede3;
+    --pp-border: #d1dace;
+    --pp-border-strong: #333333;
+    --pp-th-bg: rgba(0, 0, 0, 0.04);
+    --pp-card: #ffffff;
+    --pp-accent: hsl(226, 35%, 48%);
+    --pp-accent-text: hsl(226, 35%, 48%);
+    --pp-muted-fg: #586553;
+  }
+
+  :root[data-theme="cream"],
+  :root[data-theme="light"] {
+    --pp-bg: #f7f4ed;
+    --pp-panel: #fdfbf6;
+    --pp-fg: #1e1d1a;
+    --pp-muted: #eeece7;
+    --pp-border: #dcd9d0;
+    --pp-border-strong: #333333;
+    --pp-th-bg: rgba(0, 0, 0, 0.04);
+    --pp-card: #ffffff;
+    --pp-accent: hsl(226, 35%, 48%);
+    --pp-accent-text: hsl(226, 35%, 48%);
+    --pp-muted-fg: #635f54;
+  }
+
+  :root[data-theme="dark"] {
+    --pp-bg: #161512;
+    --pp-panel: #26241f;
+    --pp-fg: #eeece6;
+    --pp-muted: #3a372f;
+    --pp-border: #3a372f;
+    --pp-border-strong: #bab5a8;
+    --pp-th-bg: rgba(255, 255, 255, 0.06);
+    --pp-card: #2e2b24;
+    --pp-accent: hsl(226, 54%, 69%);
+    --pp-accent-text: hsl(226, 62%, 81%);
+    --pp-muted-fg: #bab5a8;
+    --accent-foreground: #161512;
+  }
+}
+
+/* Print paper always uses crisp high-contrast light semantic tones for RichTable / Callout / Card / Column */
+.print-sheet .folio-rich-table-wrap {
+  --folio-rt-border: var(--border, #d4d4d4);
+  --folio-rt-head-bg: #f2f2f2;
+  --folio-rt-stripe-bg: rgba(0, 0, 0, 0.025);
+  background: #ffffff;
+}
+.print-sheet .folio-rich-table {
+  color: #1a1a1a;
+}
+.print-sheet .folio-rich-table :is(tr, th, td)[style*="--folio-cell-bg-dark"] {
+  background: var(--folio-cell-bg, transparent);
+}
+.print-sheet .folio-rich-table :is(tr, th, td)[style*="--folio-cell-fg-dark"] {
+  color: var(--folio-cell-fg, #1a1a1a);
+}
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[style*="--folio-surface-bg-dark"] {
+  background: var(--folio-surface-bg, #ffffff);
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="muted"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="muted"] {
+  --folio-cell-bg: #f2f2f2;
+  --folio-surface-bg: #f2f2f2;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="green"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="green"] {
+  --folio-cell-bg: #eaf5e6;
+  --folio-surface-bg: #eaf5e6;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="red"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="red"] {
+  --folio-cell-bg: #fde8ee;
+  --folio-surface-bg: #fde8ee;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="blue"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="blue"] {
+  --folio-cell-bg: #e5f4fa;
+  --folio-surface-bg: #e5f4fa;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="orange"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="orange"] {
+  --folio-cell-bg: #fff2e0;
+  --folio-surface-bg: #fff2e0;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="purple"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="purple"] {
+  --folio-cell-bg: #f3ebf9;
+  --folio-surface-bg: #f3ebf9;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="yellow"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="yellow"] {
+  --folio-cell-bg: #fef9c3;
+  --folio-surface-bg: #fef9c3;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="cyan"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="cyan"] {
+  --folio-cell-bg: #e0f7fa;
+  --folio-surface-bg: #e0f7fa;
+}
+.print-sheet .folio-rich-table [data-folio-cell-color="accent"],
+.print-sheet :is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="accent"] {
+  --folio-cell-bg: #e8ecf8;
+  --folio-surface-bg: #e8ecf8;
+}
+.print-sheet .folio-cell-code {
+  background: #fafafa;
+}
+.print-sheet .folio-cell-code-bar {
+  background: #f2f2f2;
+  color: #525252;
+}
+.print-sheet .folio-card {
+  background: var(--folio-surface-bg, #ffffff);
+  border-color: var(--border, #d4d4d4);
+}
+.print-sheet .folio-column.is-boxed {
+  background: var(--folio-surface-bg, #ffffff);
+  border-color: var(--border, #d4d4d4);
+}
+
+@media print {
+  .folio-mermaid-toolbar,
+  .folio-code-toolbtn,
+  .folio-timeline__toolbar {
+    display: none !important;
+  }
+}

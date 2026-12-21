@@ -1,0 +1,76 @@
+---
+/**
+ * Columns — Responsive side-by-side layout container for prose, code, tables, and formulas.
+ * Supports `gap="sm" | "md" | "lg"` shorthands and `ratio="1:2"` / `"2fr 3fr"` / `["40%", "60%"]`.
+ */
+interface Props {
+  /** Number of equal columns (default `2`; ignored when `ratio` is provided). */
+  cols?: number;
+  /** Explicit column ratio: e.g. `"1:2"`, `"2fr 3fr"`, or `["40%", "60%"]`. */
+  ratio?: string | string[];
+  /** Column gap (`"sm"` | `"md"` | `"lg"` or any valid CSS length). */
+  gap?: string;
+  /** Vertical alignment of columns. */
+  valign?: "start" | "center" | "end" | "stretch";
+  /** Narrow-screen stacking breakpoint: `md` (<48rem, default) | `sm` (<36rem) | `never`. */
+  stack?: "md" | "sm" | "never";
+  class?: string;
+}
+
+const {
+  cols = 2,
+  ratio,
+  gap = "1rem",
+  valign = "stretch",
+  stack = "md",
+  class: className,
+} = Astro.props;
+
+const GAP_SHORTHANDS: Record<string, string> = {
+  sm: "0.65rem",
+  md: "1rem",
+  lg: "1.5rem",
+};
+
+function resolveGap(raw: string): string {
+  const trimmed = raw.trim();
+  return GAP_SHORTHANDS[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function wrapBareFr(token: string): string {
+  return /^\d+(?:\.\d+)?fr$/i.test(token) ? `minmax(0, ${token})` : token;
+}
+
+function resolveTemplate(inputRatio: string | string[] | undefined, count: number): string {
+  if (Array.isArray(inputRatio) && inputRatio.length > 0) {
+    return inputRatio.map(t => wrapBareFr(String(t).trim())).join(" ");
+  }
+  if (typeof inputRatio === "string" && inputRatio.trim()) {
+    const trimmed = inputRatio.trim();
+    if (/^\d+(?:\.\d+)?(?::\d+(?:\.\d+)?)+$/.test(trimmed)) {
+      return trimmed
+        .split(":")
+        .map(part => `minmax(0, ${part}fr)`)
+        .join(" ");
+    }
+    // Wrap standalone `Nfr` tokens in `minmax(0, Nfr)` without disturbing functional expressions
+    if (!trimmed.includes("(")) {
+      return trimmed.split(/\s+/).map(wrapBareFr).join(" ");
+    }
+    return trimmed;
+  }
+  return `repeat(${Math.max(1, count)}, minmax(0, 1fr))`;
+}
+
+const template = resolveTemplate(ratio, cols);
+const resolvedGap = resolveGap(gap);
+---
+
+<div
+  class:list={["folio-columns", "not-content", className]}
+  data-folio-columns=""
+  data-folio-stack={stack}
+  style={`--folio-cols-tpl:${template};--folio-cols-gap:${resolvedGap};--folio-cols-align:${valign};`}
+>
+  <slot />
+</div>

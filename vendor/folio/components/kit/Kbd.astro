@@ -1,0 +1,69 @@
+---
+// Kbd — 平台感知按键展示（参考 AinOfficialWiki Kbd.vue；服务端按 win 预渲染，
+// 客户端按 UA 重解析：mac 显示 ⌘/⌥/⇧，win/linux 显示 Ctrl/Alt/Shift）。
+// 用法：<Kbd keys="Ctrl+F5" /> / <Kbd keys={['Ctrl', 'Shift', 'T']} platform="mac" />
+import { resolveKbdShortcut, type KbdPlatform } from "../../lib/kit/kbd";
+
+interface Props {
+  /** 快捷键串（+ 分隔）或按键数组，如 "Ctrl+F5" / ["Ctrl","Shift","T"] */
+  keys?: string | string[];
+  /** 平台：auto（客户端 UA 判定）/ win / linux / mac；SSG 默认渲染 win 形态 */
+  platform?: KbdPlatform;
+  /** 尺寸 sm / md / lg */
+  size?: "sm" | "md" | "lg";
+  /** 按键间分隔符 */
+  separator?: string;
+}
+const { keys = "", platform = "auto", size = "md", separator = "+" } = Astro.props;
+const serverPlatform: KbdPlatform = platform === "auto" ? "win" : platform;
+const tokens = resolveKbdShortcut(keys, serverPlatform);
+---
+
+{
+  tokens.length > 0 ? (
+    <span
+      class:list={["kit-kbd", `is-size-${size}`]}
+      data-kbd-keys={Array.isArray(keys) ? keys.join("+") : keys}
+      data-kbd-platform={platform}
+      data-kbd-separator={separator}
+      aria-label={tokens.map(t => t.title).join(" + ")}
+    >
+      {tokens.map((token, index) => (
+        <>
+          <kbd class="kit-kbd-key" title={token.title}>
+            {token.display}
+          </kbd>
+          {index < tokens.length - 1 && (
+            <span class="kit-kbd-separator" aria-hidden="true">
+              {separator}
+            </span>
+          )}
+        </>
+      ))}
+    </span>
+  ) : (
+    <code class="kit-kbd-fallback">&lt;Kbd /&gt;</code>
+  )
+}
+
+<script>
+  import { resolveKbdShortcut } from "../../lib/kit/kbd";
+  // auto 平台：按 UA 重解析显示形态（mac/win/linux）
+  function setupKbdPlatform() {
+    document.querySelectorAll<HTMLElement>('.kit-kbd[data-kbd-platform="auto"]').forEach(el => {
+      const keys = el.dataset.kbdKeys ?? "";
+      const separator = el.dataset.kbdSeparator ?? "+";
+      const tokens = resolveKbdShortcut(keys, "auto", navigator.userAgent);
+      const html = tokens
+        .map((t, i) =>
+          i < tokens.length - 1
+            ? `<kbd class="kit-kbd-key" title="${t.title}">${t.display}</kbd><span class="kit-kbd-separator" aria-hidden="true">${separator}</span>`
+            : `<kbd class="kit-kbd-key" title="${t.title}">${t.display}</kbd>`
+        )
+        .join("");
+      if (el.innerHTML !== html) el.innerHTML = html;
+    });
+  }
+  setupKbdPlatform();
+  document.addEventListener("astro:page-load", setupKbdPlatform);
+</script>

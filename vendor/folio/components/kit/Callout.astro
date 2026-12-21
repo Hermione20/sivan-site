@@ -1,0 +1,112 @@
+---
+/**
+ * Callout — MDX container callout aligned with Folio's aside visual grammar,
+ * supporting collapsible `<details>`, bilingual default headings, default & custom icons,
+ * and arbitrary nested Markdown/tables/code/components via `.folio-prose-slot`.
+ */
+import { folioIcons, iconHref, type FolioIconName } from "../../assets/icons/index.js";
+import { folioT, type FolioTranslationKey } from "../../i18n/index.js";
+import { resolveColorAttrs } from "../../lib/kit/rich-table.js";
+
+type CalloutType = "note" | "info" | "tip" | "caution" | "warning" | "danger" | "memory" | "accent";
+
+interface Props {
+  type?: CalloutType;
+  title?: string;
+  /** Render as a collapsible `<details>` block. */
+  collapsible?: boolean;
+  /** Initial expanded state when `collapsible` is true. */
+  open?: boolean;
+  /** Override surface background color (semantic or custom light/dark color). */
+  color?: string | { light?: string; dark?: string };
+  /** Icon name from Folio icons, external SVG `#i` URL, `true` for default icon, or `false` to hide. */
+  icon?: FolioIconName | string | boolean;
+  class?: string;
+}
+
+const {
+  type = "note",
+  title,
+  collapsible = false,
+  open = false,
+  color,
+  icon = true,
+  class: className,
+} = Astro.props;
+
+const TYPE_MAP: Record<
+  CalloutType,
+  { kind: string; titleKey: FolioTranslationKey; defaultIcon: FolioIconName }
+> = {
+  note: { kind: "note", titleKey: "folio.callout.note", defaultIcon: "info" },
+  info: { kind: "note", titleKey: "folio.callout.info", defaultIcon: "info" },
+  tip: { kind: "tip", titleKey: "folio.callout.tip", defaultIcon: "sparkle" },
+  caution: { kind: "caution", titleKey: "folio.callout.caution", defaultIcon: "alert-triangle" },
+  warning: { kind: "caution", titleKey: "folio.callout.warning", defaultIcon: "alert-triangle" },
+  danger: { kind: "danger", titleKey: "folio.callout.danger", defaultIcon: "alert-triangle" },
+  memory: { kind: "memory", titleKey: "folio.callout.memory", defaultIcon: "book-open" },
+  accent: { kind: "accent", titleKey: "folio.callout.accent", defaultIcon: "bookmark" },
+};
+
+const meta = TYPE_MAP[type] ?? TYPE_MAP.note;
+const heading = title ?? folioT(Astro.locals, meta.titleKey);
+const { semantic: semanticBg, styleParts: bgParts } = resolveColorAttrs(color, "surface");
+
+function resolveIconHref(input: FolioIconName | string | boolean): string | undefined {
+  if (input === false) return undefined;
+  if (input === true) return iconHref(meta.defaultIcon);
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  if (trimmed in folioIcons) return iconHref(trimmed as FolioIconName);
+  return trimmed;
+}
+
+const resolvedIcon = resolveIconHref(icon);
+---
+
+{
+  collapsible ? (
+    <details
+      class:list={["folio-callout", "not-content", `folio-callout--${meta.kind}`, className]}
+      data-folio-callout=""
+      data-folio-surface-color={semanticBg}
+      style={bgParts.length ? bgParts.join(";") : undefined}
+      {...(open ? { open: true } : {})}
+    >
+      <summary class="folio-callout-head">
+        {resolvedIcon && (
+          <svg class="folio-callout-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href={resolvedIcon} />
+          </svg>
+        )}
+        <span class="folio-callout-title">{heading}</span>
+        <slot name="title" />
+      </summary>
+      <div class="folio-callout-body folio-prose-slot">
+        <slot />
+      </div>
+    </details>
+  ) : (
+    <aside
+      class:list={["folio-callout", "not-content", `folio-callout--${meta.kind}`, className]}
+      data-folio-callout=""
+      data-folio-surface-color={semanticBg}
+      style={bgParts.length ? bgParts.join(";") : undefined}
+    >
+      {(heading || Astro.slots.has("title")) && (
+        <div class="folio-callout-head">
+          {resolvedIcon && (
+            <svg class="folio-callout-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href={resolvedIcon} />
+            </svg>
+          )}
+          <span class="folio-callout-title">{heading}</span>
+          <slot name="title" />
+        </div>
+      )}
+      <div class="folio-callout-body folio-prose-slot">
+        <slot />
+      </div>
+    </aside>
+  )
+}

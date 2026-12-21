@@ -1,15 +1,14 @@
 ---
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SivanPage from '../../components/SivanPage.astro';
 import { getAllEntries, sortByDateDesc } from '../../lib/content';
 
 const entries = sortByDateDesc(await getAllEntries());
 ---
 
-<StarlightPage
-  frontmatter={{ title: '文章', description: '全部文章列表', tableOfContents: false }}
-  hasSidebar={false}
+<SivanPage
+  frontmatter={{ title: '文章', description: '全部文章列表' }}
 >
-  <div class="sv-page">
+  <div class="sv-page not-content">
     <header class="sv-head">
       <h1>文章</h1>
       <p>共 {entries.length} 篇，按更新日期排列。</p>
@@ -25,4 +24,4 @@ const entries = sortByDateDesc(await getAllEntries());
       ))}
     </ul>
   </div>
-</StarlightPage>
+</SivanPage>

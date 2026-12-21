@@ -1,0 +1,50 @@
+---
+/**
+ * Card — General-purpose surface card container with optional header bar,
+ * isolated `--folio-surface-bg` tinting, and arbitrary nested prose via `.folio-prose-slot`.
+ */
+import { resolveColorAttrs } from "../../lib/kit/rich-table.js";
+
+interface Props {
+  title?: string;
+  subtitle?: string;
+  color?: string | { light?: string; dark?: string };
+  padding?: "compact" | "normal" | "comfortable";
+  bordered?: boolean;
+  class?: string;
+}
+
+const {
+  title,
+  subtitle,
+  color,
+  padding = "normal",
+  bordered = true,
+  class: className,
+} = Astro.props;
+
+const { semantic: semanticBg, styleParts: bgParts } = resolveColorAttrs(color, "surface");
+---
+
+<section
+  class:list={["folio-card", "not-content", { "is-borderless": !bordered }, className]}
+  data-folio-card=""
+  data-folio-pad={padding}
+  data-folio-surface-color={semanticBg}
+  style={bgParts.length ? bgParts.join(";") : undefined}
+>
+  {
+    (title || subtitle || Astro.slots.has("header")) && (
+      <header class="folio-card-head">
+        <div class="folio-card-head-main">
+          {title && <div class="folio-card-title">{title}</div>}
+          {subtitle && <div class="folio-card-subtitle">{subtitle}</div>}
+        </div>
+        <slot name="header" />
+      </header>
+    )
+  }
+  <div class="folio-card-body folio-prose-slot">
+    <slot />
+  </div>
+</section>

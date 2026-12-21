@@ -1,0 +1,1682 @@
+---
+import { type CollectionEntry, getCollection, render } from "astro:content";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import "../styles/fonts.css";
+import "virtual:starlight-theme-folio/fonts.css";
+import "../styles/code-themes.css";
+import "../styles/print.css";
+import "../styles/kit-base.css";
+import katexCssUrl from "katex/dist/katex.min.css?url";
+import mathmlCssUrl from "../styles/mathml.css?url";
+import mindmapCssUrl from "../styles/mindmap.css?url";
+import kitCssUrl from "../styles/kit.css?url";
+import mapleRegularUrl from "../assets/fonts/MapleMonoNormalNL/MapleMonoNormalNL-Regular.ttf.woff2?url";
+import { iconHref } from "../assets/icons/index.js";
+import { getFolioLabels } from "../i18n/index.js";
+import { hasAnswerBlocksInContent } from "../lib/answers-detect.js";
+import { FOLIO_CODE_THEME_IDS } from "../lib/code-themes.js";
+import { buildFontRuntimeManifest } from "../lib/fonts.js";
+import { isZhLang, normalizeBaseUrl, resolveLocaleFromDocId } from "../lib/locale.js";
+import { needsKatexStylesheet, needsMindmapStylesheet } from "../lib/needs-katex.js";
+import {
+  DEFAULT_FONT_IDX,
+  DEFAULT_GAP_IDX,
+  FONT_PRESETS,
+  GAP_PRESETS,
+  presetTickLabel,
+} from "../lib/reader-prefs.js";
+import { isPrintableEntry, printSlugFromDocId } from "../print/index.js";
+import { buildPrintWatermarkStyleVars } from "../lib/watermark.js";
+
+export async function getStaticPaths() {
+  const allEntries = (await getCollection("docs")) as Array<
+    CollectionEntry<"docs"> & {
+      id: string;
+      data: { printable?: boolean; draft?: boolean; contentPassword?: string };
+    }
+  >;
+  const entries = allEntries.filter(entry => isPrintableEntry(entry.data));
+
+  return entries.map(entry => ({
+    params: { slug: printSlugFromDocId(entry.id) },
+    props: { post: entry },
+  }));
+}
+
+interface Props {
+  post: CollectionEntry<"docs">;
+}
+
+const { post } = Astro.props;
+const { title, description } = post.data;
+const { Content } = await render(post);
+
+const postRenderedHtml = (post as { rendered?: { html?: string } })?.rendered?.html ?? "";
+const postRaw = [postRenderedHtml, (post as { body?: string })?.body ?? ""].join("\n");
+
+const printNeedsKatex = needsKatexStylesheet(postRaw, post.body, post.filePath);
+const printNeedsMindmap = needsMindmapStylesheet(postRaw);
+const printMathCssUrl = folioConfig.perf.katexOutput === "mathml" ? mathmlCssUrl : katexCssUrl;
+const printNeedsKit =
+  Boolean(post.filePath?.endsWith(".mdx")) ||
+  /(?:folio-(?:code|bili|github|mermaid|preview|type-table|video|timeline|rich-table|callout|card|columns)|sl-link-card|sl-steps|sl-badge|starlight-tabs|starlight-file-tree|```(?:mermaid|table))/.test(
+    postRaw
+  );
+
+const postWatermarkOpt = (post.data as { watermark?: boolean }).watermark;
+const activeWatermark =
+  folioConfig.watermark && folioConfig.watermark.targets.print && postWatermarkOpt !== false
+    ? folioConfig.watermark
+    : null;
+const watermarkStyleVars = activeWatermark ? buildPrintWatermarkStyleVars(activeWatermark) : "";
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const cleanId = printSlugFromDocId(post.id);
+const rawSourcePath =
+  cleanId === "index"
+    ? "/"
+    : cleanId.endsWith("/index")
+      ? `/${cleanId.slice(0, -"/index".length)}/`
+      : `/${cleanId}/`;
+const sourceUrl = `${baseUrl}${rawSourcePath}`;
+const canonicalHref = new URL(sourceUrl, Astro.site ?? Astro.url.origin).href;
+
+const { locale: localeCtx } = resolveLocaleFromDocId(post.id, folioConfig.site);
+const isZh = isZhLang(localeCtx.lang);
+const htmlLang = localeCtx.lang;
+const labels = getFolioLabels(htmlLang);
+const pageTitle = `${labels["folio.print.title"]} · ${title}`;
+
+const pageHasAnswers = hasAnswerBlocksInContent(postRenderedHtml, post.body);
+const showAnswersControls = Boolean(folioConfig.answers) && pageHasAnswers;
+const defaultCjk = folioConfig.fonts.default.cjk;
+const defaultLatin = folioConfig.fonts.default.latin;
+const validCjkIds = folioConfig.fonts.cjk.map(f => f.id);
+const validLatinIds = folioConfig.fonts.latin.map(f => f.id);
+const fontStylesheets = Object.fromEntries(
+  [...folioConfig.fonts.cjk, ...folioConfig.fonts.latin]
+    .filter(f => Boolean(f.stylesheet))
+    .map(f => [f.id, f.stylesheet as string])
+);
+const fontManifestJson = JSON.stringify(buildFontRuntimeManifest(folioConfig.fonts));
+
+const ui = isZh
+  ? {
+      answersOpen: "正文中展开全部答案",
+      answersClosed: "正文中收起答案（仅题面）",
+      answersEnd: "答案汇总到文末独立页",
+      col3: "三栏",
+      otherObjective: "其他客观题",
+      layoutLabel: "版式",
+      pairsSuffix: (n: number) => `${n} 组，共 ${n * 2} 列`,
+      pairsCapSuffix: (cap: number) => `；当前字号最多 ${cap} 组（A4 纸宽自适应）`,
+    }
+  : {
+      answersOpen: "Expand all answers inline",
+      answersClosed: "Hide inline answers (questions only)",
+      answersEnd: "Move answers to appendix page",
+      col3: "3 cols",
+      otherObjective: "Other objective",
+      layoutLabel: "Layout",
+      pairsSuffix: (n: number) => `${n} pairs (${n * 2} columns)`,
+      pairsCapSuffix: (cap: number) => `; up to ${cap} pairs at this font size on A4`,
+    };
+
+const bootstrapScript = `(function () {
+  var d = document.documentElement;
+  var defaultCjk = ${JSON.stringify(defaultCjk)};
+  var defaultLatin = ${JSON.stringify(defaultLatin)};
+  var validCjk = ${JSON.stringify(validCjkIds)};
+  var validLatin = ${JSON.stringify(validLatinIds)};
+  var fontCssMap = ${JSON.stringify(fontStylesheets)};
+  function injectFontCss(id) {
+    var href = fontCssMap[id];
+    if (!href || document.head.querySelector('link[data-folio-font-css="' + id + '"]')) return;
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.crossOrigin = "anonymous";
+    link.media = "print";
+    link.dataset.folioFontCss = id;
+    link.onload = function () { link.media = "all"; link.dataset.folioFontLoaded = "1"; };
+    link.onerror = function () { link.dataset.folioFontLoaded = "0"; };
+    document.head.appendChild(link);
+  }
+  function resolveTheme(raw) {
+    if (raw === "gray" || raw === "green" || raw === "cream" || raw === "dark") return raw;
+    if (raw === "light") return "cream";
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "gray";
+    } catch (e) {
+      return "gray";
+    }
+  }
+  function sync() {
+    var t = null, cjk = null, latin = null, codeTheme = null;
+    try {
+      t = localStorage.getItem("folio-theme");
+      cjk = localStorage.getItem("folio-font-cjk");
+      latin = localStorage.getItem("folio-font-latin");
+      codeTheme = localStorage.getItem("folio-code-theme");
+    } catch (e) {}
+    var resolved = resolveTheme(t);
+    var activeCjk = cjk && validCjk.indexOf(cjk) !== -1 ? cjk : defaultCjk;
+    var activeLatin = latin && validLatin.indexOf(latin) !== -1 ? latin : defaultLatin;
+    var validCodeThemes = ${JSON.stringify(FOLIO_CODE_THEME_IDS)};
+    d.setAttribute("data-theme", resolved);
+    d.setAttribute("data-mode", resolved === "dark" ? "dark" : "light");
+    if (codeTheme && codeTheme !== "folio" && validCodeThemes.indexOf(codeTheme) !== -1) {
+      d.setAttribute("data-folio-code-theme", codeTheme);
+    } else {
+      d.removeAttribute("data-folio-code-theme");
+    }
+    d.setAttribute("data-folio-valid-cjk", validCjk.join(","));
+    d.setAttribute("data-folio-valid-latin", validLatin.join(","));
+    d.setAttribute("data-folio-font-cjk", activeCjk);
+    d.setAttribute("data-folio-font-latin", activeLatin);
+    injectFontCss(activeCjk);
+    injectFontCss(activeLatin);
+  }
+  sync();
+  window.addEventListener("storage", function (e) {
+    if (
+      e.key === null ||
+      e.key === "folio-theme" ||
+      e.key === "folio-code-theme" ||
+      e.key === "folio-font-cjk" ||
+      e.key === "folio-font-latin"
+    ) {
+      sync();
+    }
+  });
+})();`;
+---
+
+<!doctype html>
+<html lang={htmlLang} dir={localeCtx.dir}>
+  <head>
+    <meta charset="UTF-8" />
+    <script is:inline set:html={bootstrapScript} />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    {description && <meta name="description" content={description} />}
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href={canonicalHref} />
+    <link rel="preload" as="font" type="font/woff2" href={mapleRegularUrl} crossorigin="" />
+    {printNeedsKit && <link rel="stylesheet" href={kitCssUrl} />}
+    {printNeedsKatex && <link rel="stylesheet" href={printMathCssUrl} />}
+    {printNeedsMindmap && <link rel="stylesheet" href={mindmapCssUrl} />}
+  </head>
+  <body>
+    <div
+      id="print-root"
+      class="print-page"
+      data-font-manifest={fontManifestJson}
+      data-font-presets={FONT_PRESETS.join(",")}
+      data-gap-presets={GAP_PRESETS.join(",")}
+      data-answers-enabled={showAnswersControls ? "1" : "0"}
+      data-lang={isZh ? "zh" : "en"}
+      data-label-appendix={labels["folio.answers.appendixTitle"]}
+      data-label-col-q={labels["folio.answers.colQuestion"]}
+      data-label-col-a={labels["folio.answers.colAnswer"]}
+      data-label-essay={labels["folio.answers.groupEssay"]}
+      data-label-table-single={labels["folio.answers.groupSingle"]}
+      data-label-table-multi={labels["folio.answers.groupMulti"]}
+      data-label-table-judge={labels["folio.answers.groupJudge"]}
+      data-label-table-other={ui.otherObjective}
+      data-label-pairs-hint={labels["folio.answers.tablePairsHint"]}
+      data-label-preparing={labels["folio.print.preparing"]}
+      data-print-columns="1"
+      data-print-img-size="auto"
+      style={`--print-font-size: ${FONT_PRESETS[DEFAULT_FONT_IDX]}; --print-block-gap: ${GAP_PRESETS[DEFAULT_GAP_IDX]}; --print-columns: 1; --print-img-scale: 1;`}
+    >
+      <header class="print-screen-only print-topbar">
+        <div class="print-topbar-inner">
+          <div class="print-topbar-title">{labels["folio.print.title"]}</div>
+          <div class="print-topbar-actions">
+            <button
+              type="button"
+              id="print-settings-open"
+              class="print-btn print-btn-ghost"
+              aria-haspopup="dialog"
+              aria-controls="print-settings-drawer"
+              aria-expanded="false"
+            >
+              {labels["folio.print.settings"]}
+            </button>
+            <a href={sourceUrl} class="print-btn print-btn-ghost">{labels["folio.print.back"]}</a>
+            <button type="button" id="print-now" class="print-btn print-btn-primary">
+              {labels["folio.print.start"]}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="print-layout-shell">
+        <div class="print-sheet" id="print-sheet">
+          <h1 class="print-doc-title">{title}</h1>
+
+          <article id="article" class="print-doc-body">
+            <Content />
+          </article>
+
+          {
+            showAnswersControls && (
+              <section
+                id="print-answers-appendix"
+                class="print-answers-appendix"
+                hidden
+                aria-label={labels["folio.answers.appendixTitle"]}
+              >
+                <h2 id="print-answers-appendix-title" class="print-appendix-title">
+                  {labels["folio.answers.appendixTitle"]}
+                </h2>
+                <div id="print-answers-list" class="print-answers-list" />
+              </section>
+            )
+          }
+        </div>
+
+        <div
+          id="print-settings-drawer"
+          class="print-screen-only print-settings-host"
+          data-open="false"
+        >
+          <button
+            type="button"
+            class="print-drawer-overlay"
+            data-print-overlay
+            data-print-close
+            tabindex="-1"
+            aria-label={labels["folio.print.close"]}></button>
+
+          <aside
+            class="print-settings-panel"
+            aria-label={labels["folio.print.settings"]}
+            data-print-sheet
+            id="print-settings-panel"
+          >
+            <div class="print-settings-head">
+              <div class="print-settings-title">{labels["folio.print.settings"]}</div>
+              <button
+                type="button"
+                class="print-btn print-btn-ghost"
+                data-print-close
+                aria-label={labels["folio.print.close"]}
+              >
+                {labels["folio.print.close"]}
+              </button>
+            </div>
+
+            <div class="print-settings-body">
+              <p class="print-control-hint">{labels["folio.print.hint"]}</p>
+
+              {
+                showAnswersControls && (
+                  <div id="print-answers-section" class="print-answers-section">
+                    <div>
+                      <div class="print-section-label">{labels["folio.print.answersMode"]}</div>
+                      <div
+                        class="print-vtab-list"
+                        id="print-answer-tabs"
+                        role="tablist"
+                        aria-orientation="vertical"
+                        aria-label={labels["folio.print.answersMode"]}
+                      >
+                        <div class="print-vtab-indicator" id="print-tab-indicator" />
+                        <button
+                          type="button"
+                          class="print-vtab-btn"
+                          role="tab"
+                          data-answers="open"
+                          data-active="true"
+                          aria-selected="true"
+                        >
+                          {ui.answersOpen}
+                        </button>
+                        <button
+                          type="button"
+                          class="print-vtab-btn"
+                          role="tab"
+                          data-answers="closed"
+                          data-active="false"
+                          aria-selected="false"
+                        >
+                          {ui.answersClosed}
+                        </button>
+                        <button
+                          type="button"
+                          class="print-vtab-btn"
+                          role="tab"
+                          data-answers="end"
+                          data-active="false"
+                          aria-selected="false"
+                          aria-controls="print-end-format"
+                        >
+                          {ui.answersEnd}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div id="print-end-format" class="print-end-format" hidden>
+                      <label class="print-check-row" for="print-auto-mcq">
+                        <input
+                          id="print-auto-mcq"
+                          type="checkbox"
+                          aria-controls="print-table-pairs-wrap"
+                        />
+                        <span class="print-check-text">
+                          <span class="print-check-title">{labels["folio.answers.autoMcq"]}</span>
+                        </span>
+                      </label>
+                      <div class="print-strip-warn" id="print-auto-mcq-hint" role="status">
+                        <svg
+                          width="18"
+                          height="18"
+                          viewBox="0 0 24 24"
+                          class="print-strip-warn-icon"
+                          aria-hidden="true"
+                        >
+                          <use href={iconHref("alert-triangle")} />
+                        </svg>
+                        <span class="print-strip-warn-text">
+                          {labels["folio.answers.autoMcqHint"]}
+                        </span>
+                      </div>
+
+                      <div class="print-control" id="print-table-pairs-wrap" hidden>
+                        <div class="print-control-head">
+                          <span class="print-control-label">
+                            {labels["folio.answers.tablePairs"]}
+                          </span>
+                          <span class="print-control-value" id="print-table-pairs-value">
+                            3
+                          </span>
+                        </div>
+                        <p class="print-control-hint" id="print-pairs-hint">
+                          {labels["folio.answers.tablePairsHint"]}
+                        </p>
+                        <input
+                          id="print-table-pairs-range"
+                          class="print-slider"
+                          type="range"
+                          min="1"
+                          max="5"
+                          step="1"
+                          value="3"
+                          list="print-table-pairs-ticks"
+                          aria-valuetext={ui.pairsSuffix(3)}
+                        />
+                        <datalist id="print-table-pairs-ticks">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <option value={String(i)} />
+                          ))}
+                        </datalist>
+                        <div class="print-preset-marks" id="print-pairs-marks">
+                          {[1, 2, 3, 4, 5].map(v => (
+                            <button
+                              type="button"
+                              class="print-preset-tick"
+                              tabindex="-1"
+                              title={String(v)}
+                              data-pairs-tick={v}
+                            >
+                              {v}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              }
+
+              <div class="print-layout-panel" aria-label={ui.layoutLabel}>
+                <div class="print-control">
+                  <div class="print-control-head">
+                    <span class="print-control-label">{labels["folio.prefs.fontSize"]}</span>
+                    <span class="print-control-value" id="print-font-value">
+                      {FONT_PRESETS[DEFAULT_FONT_IDX]}
+                    </span>
+                  </div>
+                  <input
+                    id="print-font-range"
+                    class="print-slider"
+                    type="range"
+                    min="0"
+                    max={FONT_PRESETS.length - 1}
+                    step="1"
+                    value={DEFAULT_FONT_IDX}
+                    list="print-font-ticks"
+                    aria-valuetext={FONT_PRESETS[DEFAULT_FONT_IDX]}
+                  />
+                  <datalist id="print-font-ticks">
+                    {FONT_PRESETS.map((_, i) => <option value={String(i)} />)}
+                  </datalist>
+                  <div class="print-preset-marks">
+                    {
+                      FONT_PRESETS.map((v, i) => (
+                        <button
+                          type="button"
+                          class="print-preset-tick"
+                          tabindex="-1"
+                          title={v}
+                          data-font-tick={i}
+                        >
+                          {presetTickLabel(v)}
+                        </button>
+                      ))
+                    }
+                  </div>
+                </div>
+
+                <div class="print-control">
+                  <div class="print-control-head">
+                    <span class="print-control-label">{labels["folio.prefs.blockGap"]}</span>
+                    <span class="print-control-value" id="print-gap-value">
+                      {GAP_PRESETS[DEFAULT_GAP_IDX]}
+                    </span>
+                  </div>
+                  <input
+                    id="print-gap-range"
+                    class="print-slider"
+                    type="range"
+                    min="0"
+                    max={GAP_PRESETS.length - 1}
+                    step="1"
+                    value={DEFAULT_GAP_IDX}
+                    list="print-gap-ticks"
+                    aria-valuetext={GAP_PRESETS[DEFAULT_GAP_IDX]}
+                  />
+                  <datalist id="print-gap-ticks">
+                    {GAP_PRESETS.map((_, i) => <option value={String(i)} />)}
+                  </datalist>
+                  <div class="print-preset-marks">
+                    {
+                      GAP_PRESETS.map((v, i) => (
+                        <button
+                          type="button"
+                          class="print-preset-tick"
+                          tabindex="-1"
+                          title={v}
+                          data-gap-tick={i}
+                        >
+                          {presetTickLabel(v)}
+                        </button>
+                      ))
+                    }
+                  </div>
+                </div>
+
+                <div class="print-control">
+                  <span class="print-control-label">{labels["folio.print.columns"]}</span>
+                  <div
+                    class="print-col-seg"
+                    id="print-columns"
+                    role="group"
+                    aria-label={labels["folio.print.columns"]}
+                  >
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-cols="1"
+                      data-active="true"
+                      aria-pressed="true"
+                    >
+                      {labels["folio.print.col1"]}
+                    </button>
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-cols="2"
+                      data-active="false"
+                      aria-pressed="false"
+                    >
+                      {labels["folio.print.col2"]}
+                    </button>
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-cols="3"
+                      data-active="false"
+                      aria-pressed="false"
+                    >
+                      {ui.col3}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="print-control">
+                  <span class="print-control-label">{labels["folio.print.imgSize"]}</span>
+                  <div
+                    class="print-col-seg"
+                    id="print-img-size"
+                    role="group"
+                    aria-label={labels["folio.print.imgSize"]}
+                  >
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-img-size="compact"
+                      data-active="false"
+                      aria-pressed="false"
+                    >
+                      {labels["folio.print.imgCompact"]}
+                    </button>
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-img-size="auto"
+                      data-active="true"
+                      aria-pressed="true"
+                    >
+                      {labels["folio.print.imgAuto"]}
+                    </button>
+                    <button
+                      type="button"
+                      class="print-col-btn"
+                      data-img-size="full"
+                      data-active="false"
+                      aria-pressed="false"
+                    >
+                      {labels["folio.print.imgFull"]}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {
+        activeWatermark && (
+          <div
+            class:list={[
+              "print-watermark",
+              { "print-watermark--tile": activeWatermark.layout === "tile" },
+            ]}
+            data-folio-print-watermark=""
+            aria-hidden="true"
+            style={watermarkStyleVars}
+          >
+            {activeWatermark.layout === "tile" ? (
+              <div class="print-watermark-grid">
+                {[0, 1, 2, 3, 4, 5].map(() => (
+                  <div class="print-watermark-inner">
+                    {activeWatermark.title && (
+                      <span class="print-wm-brand">{activeWatermark.title}</span>
+                    )}
+                    {activeWatermark.description && (
+                      <span class="print-wm-url">{activeWatermark.description}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div class="print-watermark-inner">
+                {activeWatermark.title && (
+                  <span class="print-wm-brand">{activeWatermark.title}</span>
+                )}
+                {activeWatermark.description && (
+                  <span class="print-wm-url">{activeWatermark.description}</span>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      }
+    </div>
+
+    <script>
+      import { initMermaidDiagrams } from "../lib/kit/mermaid.js";
+      import { initVideoFacades } from "../lib/kit/video.js";
+      import { initPrintShell } from "../lib/print-shell.js";
+
+      initPrintShell();
+      void initMermaidDiagrams();
+      initVideoFacades();
+      if (document.querySelector("[data-folio-mindmap], [data-bu-mindmap]")) {
+        void import("../lib/mindmap/mount.js").then(({ initMindMaps }) =>
+          initMindMaps({ printMode: true })
+        );
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  body:has(#print-root) {
+    background: var(--pp-bg) !important;
+    color: var(--pp-fg);
+  }
+
+  body:has(#print-root) > header:not(.print-topbar),
+  body:has(#print-root) footer {
+    display: none !important;
+  }
+
+  .print-page {
+    position: relative;
+    min-height: 100svh;
+    background: var(--pp-bg);
+    color: var(--pp-fg);
+    --print-font-size: 12pt;
+    --print-block-gap: 1.3em;
+    --print-columns: 1;
+    --print-sidebar-w: 20rem;
+  }
+
+  .print-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--pp-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0.65rem 1rem;
+  }
+
+  .print-topbar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .print-topbar-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .print-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    margin-inline-start: auto;
+  }
+
+  .print-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--folio-radius-sm, 6px);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+      opacity 0.15s ease,
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .print-btn-primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-foreground);
+  }
+
+  .print-btn-primary:hover {
+    opacity: 0.9;
+  }
+
+  .print-btn-ghost {
+    background: transparent;
+    color: var(--foreground);
+  }
+
+  .print-btn-ghost:hover {
+    background: color-mix(in oklab, var(--muted) 55%, transparent);
+  }
+
+  .print-layout-shell {
+    display: block;
+  }
+
+  .print-settings-host {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overscroll-behavior: contain;
+  }
+
+  .print-settings-host[data-open="false"] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .print-settings-host[data-open="true"] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .print-drawer-overlay {
+    position: absolute;
+    inset: 0;
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    cursor: pointer;
+  }
+
+  .print-settings-host[data-open="true"] .print-drawer-overlay {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .print-settings-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    height: 100%;
+    width: min(22rem, 92vw);
+    flex-direction: column;
+    border-inline-start: 1px solid var(--border);
+    background: var(--pp-panel);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.12);
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    will-change: transform;
+  }
+
+  .print-settings-host[data-open="true"] .print-settings-panel {
+    transform: translateX(0);
+  }
+
+  @media (min-width: 1024px) {
+    .print-layout-shell {
+      display: block;
+      min-height: calc(100svh - 3.25rem);
+      padding-inline-end: 0;
+      transition: padding-inline-end 0.15s ease;
+    }
+
+    .print-layout-shell[data-panel="open"] {
+      padding-inline-end: var(--print-sidebar-w);
+    }
+
+    .print-layout-shell[data-panel="closed"] {
+      padding-inline-end: 0;
+    }
+
+    .print-settings-host {
+      position: fixed !important;
+      top: 3.25rem !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      left: auto !important;
+      z-index: 55;
+      width: var(--print-sidebar-w);
+      height: auto !important;
+      max-height: none;
+      border-inline-start: 1px solid var(--border);
+      background: var(--pp-panel);
+      overscroll-behavior: contain;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .print-settings-host[data-open="false"] {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .print-settings-host[data-open="true"] {
+      display: block !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
+    .print-drawer-overlay {
+      display: none !important;
+    }
+
+    .print-settings-panel {
+      position: relative !important;
+      top: auto !important;
+      right: auto !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-height: calc(100svh - 3.25rem);
+      transform: none !important;
+      box-shadow: none !important;
+      border-inline-start: none;
+      will-change: auto;
+    }
+  }
+
+  .print-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+    padding: 0.9rem 1rem;
+    background: var(--pp-panel);
+    flex: 0 0 auto;
+  }
+
+  .print-settings-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    -webkit-overflow-scrolling: touch;
+    background: var(--pp-panel);
+  }
+
+  .print-vtab-list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: var(--folio-radius-md, 8px);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    padding: 3px;
+  }
+
+  .print-vtab-indicator {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    border-radius: var(--folio-radius-sm, 6px);
+    background: var(--pp-card);
+    border: 1px solid var(--pp-border);
+    box-shadow: var(--sl-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.08));
+    transition:
+      top 0.22s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+      height 0.22s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .print-vtab-btn {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    border: none;
+    border-radius: var(--folio-radius-sm, 6px);
+    background: transparent;
+    padding: 0.65rem 0.85rem;
+    text-align: start;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .print-vtab-btn:hover {
+    color: var(--foreground);
+  }
+
+  .print-vtab-btn[data-active="true"] {
+    color: var(--pp-accent-text);
+    font-weight: 600;
+  }
+
+  .print-layout-panel {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .print-control {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .print-control[hidden],
+  .print-end-format[hidden] {
+    display: none !important;
+  }
+
+  .print-control-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .print-control-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .print-control-value {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+
+  .print-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 1.5rem;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .print-slider:focus-visible {
+    outline: none;
+  }
+
+  .print-slider::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--muted) 85%, var(--border));
+  }
+
+  .print-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -0.3rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 9999px;
+    background: var(--accent);
+    border: 2px solid #fff;
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent),
+      0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  .print-slider::-moz-range-track {
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--muted) 85%, var(--border));
+  }
+
+  .print-slider::-moz-range-thumb {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 9999px;
+    background: var(--accent);
+    border: 2px solid #fff;
+  }
+
+  .print-answers-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .print-answers-section[hidden] {
+    display: none !important;
+  }
+
+  .print-preset-marks {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.125rem;
+    font-size: 0.6rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .print-preset-tick {
+    padding: 0.15rem 0.2rem;
+    margin: 0;
+    border: 0;
+    border-radius: var(--folio-radius-xs);
+    background: transparent;
+    color: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .print-preset-tick:hover {
+    color: var(--foreground);
+    background: var(--muted);
+  }
+
+  .print-preset-tick[data-disabled="true"] {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .print-col-seg {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    width: 100%;
+    border-radius: var(--folio-radius-md, 8px);
+    border: 1px solid var(--pp-border);
+    background: var(--pp-muted);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .print-col-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    border-radius: var(--folio-radius-sm, 6px);
+    padding: 0.4rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+
+  .print-col-btn[data-active="true"] {
+    background: var(--pp-card);
+    color: var(--pp-accent-text);
+    font-weight: 600;
+    box-shadow: var(--sl-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.08));
+  }
+
+  .print-sheet {
+    position: relative;
+    z-index: 1;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 1.25rem 1.1rem 3rem;
+    background: var(--pp-paper) !important;
+    color: #1a1a1a;
+  }
+
+  @media (min-width: 1024px) {
+    .print-sheet {
+      max-width: none;
+      padding: 1.5rem 1.75rem 3rem;
+    }
+  }
+
+  .print-doc-title,
+  .print-appendix-title {
+    font-size: calc(var(--print-font-size) * 1.45);
+    font-weight: 700;
+    line-height: 1.3;
+    color: #1a1a1a;
+    margin: 0 0 calc(var(--print-block-gap) * 1.2);
+  }
+
+  .print-doc-body {
+    font-size: var(--print-font-size);
+    line-height: 1.65;
+    color: #1a1a1a;
+    column-count: var(--print-columns);
+    column-gap: 1.5rem;
+    column-fill: auto;
+  }
+
+  #print-root[data-print-columns="1"] .print-doc-body {
+    column-count: auto;
+  }
+
+  .print-doc-body > * {
+    margin-block: var(--print-block-gap);
+  }
+
+  .print-doc-body > :first-child {
+    margin-top: 0;
+  }
+
+  .print-doc-body h1,
+  .print-doc-body h2,
+  .print-doc-body h3,
+  .print-doc-body h4,
+  .print-doc-body details[data-answer] > summary {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-doc-body details[data-answer],
+  .print-doc-body .folio-table-wrap,
+  .print-doc-body table {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .print-doc-body table thead {
+    display: table-header-group;
+  }
+
+  .print-doc-body table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-doc-body pre,
+  .print-doc-body figure,
+  .print-doc-body img {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Never skip offscreen content in print view: otherwise un-scrolled lazy images stay blank in PDF */
+  @media screen {
+    .print-doc-body > * {
+      content-visibility: visible;
+    }
+  }
+
+  .print-answers-appendix {
+    display: block;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px dashed var(--sl-color-gray-5);
+    clear: both;
+    break-inside: auto;
+  }
+
+  .print-answers-appendix[hidden] {
+    display: none !important;
+  }
+
+  .print-answers-list {
+    font-size: var(--print-font-size);
+    line-height: 1.55;
+    color: #1a1a1a;
+    column-count: var(--print-columns);
+    column-gap: 1.5rem;
+    column-fill: auto;
+  }
+
+  #print-root[data-print-columns="1"] .print-answers-list {
+    column-count: auto;
+  }
+
+  .print-check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    margin-top: 0.35rem;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .print-check-row input[type="checkbox"] {
+    margin-top: 0.2rem;
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+    accent-color: var(--accent);
+  }
+
+  .print-check-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .print-check-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--foreground);
+    line-height: 1.35;
+  }
+
+  .print-control-hint {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.35;
+    color: var(--muted-foreground);
+  }
+
+  .print-end-format {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .print-strip-warn {
+    display: flex;
+    gap: 0.65rem;
+    align-items: flex-start;
+    margin: 0;
+    padding: 0.7rem 0.8rem;
+    border-radius: var(--folio-radius-lg, 12px);
+    border: 1px solid #b45309;
+    background: #fefce8;
+    color: #854d0e;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .print-strip-warn[hidden] {
+    display: none !important;
+  }
+
+  .print-strip-warn-icon {
+    flex: 0 0 auto;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.05rem;
+  }
+
+  .print-strip-warn-text {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  html[data-theme="dark"] .print-strip-warn,
+  :root[data-theme="dark"] .print-strip-warn {
+    border-color: #b45309;
+    background: rgba(245, 165, 36, 0.12);
+    color: #fde68a;
+  }
+
+  .print-table-section {
+    margin: 0 0 1.15em;
+  }
+
+  .print-table-section-title {
+    font-size: calc(var(--print-font-size) * 1.05);
+    font-weight: 700;
+    margin: 0 0 0.45em;
+    color: #111;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-answers-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 0 0 1.25em;
+  }
+
+  .print-answers-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: calc(var(--print-font-size) * 0.95);
+    line-height: 1.35;
+    color: #111;
+  }
+
+  .print-answers-table th,
+  .print-answers-table td {
+    border: 1px solid #333;
+    padding: 0.28em 0.4em;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .print-answers-table th {
+    background: rgba(0, 0, 0, 0.04);
+    font-weight: 700;
+  }
+
+  .print-answers-table td.is-empty {
+    border-color: transparent;
+  }
+
+  .print-answers-table .print-at-q {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .print-answers-table .print-at-a {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .print-appendix-essay {
+    margin-top: 1.1em;
+  }
+
+  .print-answers-list[data-format="table"] {
+    column-count: 1 !important;
+  }
+
+  .print-appendix-item {
+    display: block;
+    margin: 0 0 0.55em;
+    padding: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    orphans: 2;
+    widows: 2;
+  }
+
+  .print-appendix-q {
+    font-weight: 700;
+    margin-right: 0.35em;
+  }
+
+  .print-appendix-a {
+    font-weight: 400;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  #article [data-collapse-controls] {
+    display: none !important;
+  }
+
+  #article[data-print-answers="closed"] details[data-answer],
+  #article[data-print-answers="end"] details[data-answer] {
+    display: none !important;
+  }
+
+  /* ===== Unified Print Watermark (configurable via folioConfig.watermark) ===== */
+  .print-watermark {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-content: center;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .print-watermark--tile .print-watermark-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    place-items: center;
+    width: 100vw;
+    height: 100vh;
+    padding: 4vh 4vw;
+    box-sizing: border-box;
+  }
+
+  .print-watermark-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35em;
+    transform: rotate(var(--wm-angle, -28deg));
+    user-select: none;
+  }
+
+  .print-wm-brand {
+    font-family: var(--wm-title-font, "Folio Latin Serif", Georgia, "Times New Roman", serif);
+    font-weight: var(--wm-title-weight, 700);
+    font-size: var(--wm-title-size, clamp(2.5rem, 8vw, 3.75rem));
+    letter-spacing: var(--wm-letter-spacing, 0.04em);
+    line-height: 1;
+    color: var(--wm-title-color, rgba(0, 0, 0, 0.07));
+    white-space: nowrap;
+  }
+
+  .print-wm-url {
+    font-family: var(
+      --wm-desc-font,
+      "Folio Maple Mono",
+      "Maple Mono",
+      "Fira Code",
+      ui-monospace,
+      monospace
+    );
+    font-weight: var(--wm-desc-weight, 500);
+    font-size: var(--wm-desc-size, clamp(1.2rem, 3.2vw, 1.65rem));
+    letter-spacing: var(--wm-letter-spacing, 0.04em);
+    color: var(--wm-desc-color, rgba(0, 0, 0, 0.06));
+    white-space: nowrap;
+  }
+
+  .print-watermark--tile .print-wm-brand {
+    font-size: var(--wm-title-size, clamp(1.75rem, 4.5vw, 2.5rem));
+  }
+
+  .print-watermark--tile .print-wm-url {
+    font-size: var(--wm-desc-size, clamp(0.85rem, 2vw, 1.15rem));
+  }
+
+  @media screen {
+    :root[data-theme="dark"] .print-wm-brand {
+      color: var(--wm-title-color-dark, rgba(255, 255, 255, 0.08));
+    }
+
+    :root[data-theme="dark"] .print-wm-url {
+      color: var(--wm-desc-color-dark, rgba(255, 255, 255, 0.07));
+    }
+  }
+
+  @media print {
+    @page {
+      size: A4;
+      margin: 12mm 14mm;
+    }
+
+    html,
+    body,
+    body:has(#print-root) {
+      background: #fff !important;
+      color: #000 !important;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    header,
+    footer,
+    nav,
+    .print-screen-only,
+    #back-button,
+    #print-button,
+    #print-settings-drawer,
+    [data-pagefind-ignore] {
+      display: none !important;
+    }
+
+    body {
+      min-height: 0 !important;
+    }
+
+    .print-layout-shell {
+      display: block !important;
+      padding-inline-end: 0 !important;
+    }
+
+    #print-root {
+      background: transparent !important;
+    }
+
+    .print-sheet {
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: transparent !important;
+      position: relative;
+      z-index: 1;
+    }
+
+    .print-doc-body,
+    .print-answers-list,
+    .print-doc-title,
+    .print-appendix-title {
+      background: transparent !important;
+    }
+
+    /* Watermark: real DOM node repeated per printed page via position: fixed */
+    .print-watermark {
+      display: grid !important;
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 9999 !important;
+      pointer-events: none !important;
+    }
+
+    .print-wm-brand {
+      font-family: var(
+        --wm-title-font,
+        "Folio Latin Serif",
+        Georgia,
+        "Times New Roman",
+        serif
+      ) !important;
+      font-weight: var(--wm-title-weight, 700) !important;
+      font-size: var(--wm-title-size, 42pt) !important;
+      color: var(--wm-title-color-print, rgba(0, 0, 0, 0.08)) !important;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    .print-wm-url {
+      font-family: var(
+        --wm-desc-font,
+        "Folio Maple Mono",
+        "Maple Mono",
+        "Fira Code",
+        ui-monospace,
+        monospace
+      ) !important;
+      font-weight: var(--wm-desc-weight, 500) !important;
+      font-size: var(--wm-desc-size, 18pt) !important;
+      color: var(--wm-desc-color-print, rgba(0, 0, 0, 0.07)) !important;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+
+    .print-watermark--tile .print-wm-brand {
+      font-size: var(--wm-title-size, 28pt) !important;
+    }
+
+    .print-watermark--tile .print-wm-url {
+      font-size: var(--wm-desc-size, 12pt) !important;
+    }
+
+    details[data-answer] > summary {
+      list-style: none;
+    }
+
+    #article [data-collapse-controls] {
+      display: none !important;
+    }
+
+    #article[data-print-answers="closed"] details[data-answer],
+    #article[data-print-answers="end"] details[data-answer] {
+      display: none !important;
+    }
+
+    .print-answers-appendix:not([hidden]) {
+      display: block !important;
+      break-before: page;
+      page-break-before: always;
+      margin-top: 0 !important;
+      padding-top: 0 !important;
+      border-top: none !important;
+    }
+
+    .print-appendix-title {
+      break-after: avoid;
+      page-break-after: avoid;
+      margin-bottom: 0.8em;
+    }
+
+    a[href]::after {
+      content: none !important;
+    }
+
+    .print-doc-body > * {
+      content-visibility: visible !important;
+      contain: none !important;
+    }
+
+    :root {
+      --pp-bg: #ffffff;
+      --pp-panel: #ffffff;
+      --pp-paper: #ffffff;
+      --pp-fg: #000000;
+      --pp-muted: #ffffff;
+      --pp-border: #999999;
+      --pp-card: #ffffff;
+      --pp-accent-text: #000000;
+    }
+
+    .print-answers-table-wrap {
+      overflow: visible !important;
+      max-width: none !important;
+      max-height: none !important;
+    }
+
+    .print-doc-body .folio-table-wrap {
+      box-sizing: border-box !important;
+      overflow: visible !important;
+      max-width: 100% !important;
+      width: 100% !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+    }
+
+    /* All print tables span full column width with collapsed cell borders to avoid clipped right borders */
+    .print-doc-body .folio-table-wrap > table,
+    .print-doc-body table:not(.print-answers-table) {
+      box-sizing: border-box !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      border-collapse: collapse !important;
+      border-spacing: 0 !important;
+    }
+
+    .print-doc-body .folio-table-wrap th,
+    .print-doc-body .folio-table-wrap td,
+    .print-doc-body table:not(.print-answers-table) th,
+    .print-doc-body table:not(.print-answers-table) td {
+      border: 1px solid var(--pp-border, #999999) !important;
+    }
+
+    .print-doc-body .folio-table-wrap [style*="nowrap"] {
+      white-space: normal !important;
+    }
+
+    .print-doc-body img {
+      display: inline-block;
+      max-width: 100%;
+      height: auto !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+    }
+
+    .print-answers-table {
+      display: table;
+    }
+
+    .print-answers-table thead {
+      display: table-header-group;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .print-answers-table tbody {
+      display: table-row-group;
+    }
+
+    .print-answers-table tr {
+      display: table-row;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .print-table-section-title {
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+  }
+</style>

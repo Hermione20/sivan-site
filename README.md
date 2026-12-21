@@ -1,6 +1,6 @@
 # Sivan 知识库
 
-使用 Astro 和 Starlight 构建的中文静态站点。支持 Markdown 笔记、独立 HTML 文章、KaTeX 公式、Mermaid 图表、全文检索和 RSS。
+使用 Astro、Starlight 和 Folio 构建的中文静态站点。支持 Markdown 笔记、独立 HTML 文章、KaTeX 公式、Mermaid 图表、全文检索和 RSS。
 
 ## 本地开发
 
@@ -17,10 +17,20 @@ npm run dev
 | --- | --- |
 | 标题、语言、站点地址与组件 | `astro.config.mjs` |
 | 首页与文章列表 | `src/pages/index.astro`、`src/pages/articles/index.astro` |
-| 页眉与页脚 | `src/components/Header.astro`、`src/components/Footer.astro` |
+| 导航和页脚 | `src/data/top-nav.json` 和 `astro.config.mjs` 的 Folio 配置 |
 | 颜色、字体、间距 | `src/styles/custom.css` |
 | 笔记字段与校验 | `src/content.config.ts` |
 | 笔记导入与路径映射 | `scripts/sync_vault.py` |
+
+## Folio 主题
+
+本站内置 [Starlight Folio](https://github.com/excniesNIED/starlight-theme-folio/tree/c344c50cd7b2c18b60886414b2be22f6b651b6b6/packages/starlight-theme-folio) 0.1.0。源码位于 `vendor/folio`，通过 npm 本地依赖加载，保留 MIT 许可证与第三方声明。升级时请同时更新锁文件并重新验证。
+
+- 右上角的阅读设置和调色盘用于调整字体、正文宽度与纸张颜色。
+- 通过 `/search/` 搜索正文。通过 `/mindmap/` 打开思维导图工作台。
+- Markdown 文档默认显示打印入口。独立 HTML 练习册沿用原有页面和脚本。
+- 自定义首页和列表页共用 `src/components/SivanPage.astro`。原生文档页使用 Folio 的页眉、目录和页脚。
+- `npm run verify` 检查仓库自带的样例。线上构建还会从 sivan-vault 同步笔记，修改主题后需要触发该仓库的 Workers Builds。
 
 ## 更新笔记
 

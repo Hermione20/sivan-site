@@ -1,0 +1,235 @@
+---
+/**
+ * Client-side hydrator for `<RelatedPosts context="notFound" />`.
+ *
+ * Kept in a dedicated component so normal document pages (`context="doc"`) do
+ * not bundle `lib/url-prediction.ts` or ship any client JS for related cards.
+ */
+import Badge from "./kit/Badge.astro";
+
+interface Props {
+  payloadJson: string;
+}
+
+const { payloadJson } = Astro.props;
+---
+
+<template data-folio-404-best-badge>
+  <Badge text="" size="small" variant="ink" />
+</template>
+<script
+  type="application/json"
+  data-folio-related-payload
+  set:html={payloadJson.replace(/</g, "\\u003c")}
+/>
+
+<script>
+  import { localizePath, resolveLocaleFromPath } from "../lib/locale.js";
+  import { hashString, mulberry32, type IndexedRelatedDoc } from "../lib/related.js";
+  import {
+    predict404Categories,
+    predict404Posts,
+    select404Recommendations,
+    stripBaseAndLocalePath,
+    type NotFoundCategoryNode,
+  } from "../lib/url-prediction.js";
+  import type { FolioSiteRuntime } from "../options.js";
+
+  interface NotFoundLocaleLabels {
+    heading: string;
+    bestMatch: string;
+    moreInCategory: string;
+    viewAll: string;
+    totalCount: string;
+  }
+
+  interface NotFoundRelatedPayload {
+    site: FolioSiteRuntime;
+    baseUrl: string;
+    limit: number;
+    contentPrefix: string;
+    categoriesBasePath: string;
+    prefixes: Record<string, string>;
+    catsByLocale: Record<string, Record<string, NotFoundCategoryNode>>;
+    labelsByLocale: Record<string, NotFoundLocaleLabels>;
+    pool: IndexedRelatedDoc[];
+  }
+
+  function hydrateNotFoundRelated(): void {
+    const section = document.querySelector<HTMLElement>(
+      '[data-folio-related-section][data-folio-related-context="notFound"]'
+    );
+    if (!section) return;
+
+    const payloadEl = section.querySelector<HTMLScriptElement>(
+      "script[data-folio-related-payload]"
+    );
+    const list = section.querySelector<HTMLUListElement>("[data-folio-related-list]");
+    const heading = section.querySelector<HTMLElement>("[data-folio-related-title]");
+    const catsHost = section.querySelector<HTMLElement>("[data-folio-404-cats]");
+    const badgeTpl = section.querySelector<HTMLTemplateElement>(
+      "template[data-folio-404-best-badge]"
+    );
+    if (!payloadEl?.textContent || !list) return;
+
+    let payload: NotFoundRelatedPayload;
+    try {
+      payload = JSON.parse(payloadEl.textContent) as NotFoundRelatedPayload;
+    } catch {
+      return;
+    }
+
+    const pathname = window.location.pathname;
+    const localeCtx = resolveLocaleFromPath(pathname, payload.site, payload.baseUrl);
+    const labels =
+      payload.labelsByLocale[localeCtx.code] ??
+      payload.labelsByLocale[payload.site.defaultLocale] ??
+      Object.values(payload.labelsByLocale)[0];
+
+    if (heading && labels?.heading) {
+      heading.textContent = labels.heading;
+    }
+
+    const { localePath } = stripBaseAndLocalePath(pathname, payload.site, payload.baseUrl);
+    const sameLocale = payload.pool.filter(doc => doc.localeCode === localeCtx.code);
+    const prediction = predict404Posts(localePath, payload.prefixes, sameLocale, {
+      contentPrefix: payload.contentPrefix,
+      categoriesBasePath: payload.categoriesBasePath,
+    });
+
+    // Render "More in this category" 1/2/3-column bordered subcategory grid
+    if (catsHost) {
+      catsHost.replaceChildren();
+      const localeCats = payload.catsByLocale[localeCtx.code] ?? {};
+      const catGrid = predict404Categories(prediction.norm, localeCats);
+
+      if (catGrid && labels) {
+        catsHost.hidden = false;
+        const catTitle = document.createElement("p");
+        catTitle.className = "folio-404-cats__title";
+        catTitle.textContent = labels.moreInCategory;
+
+        const catCard = document.createElement("div");
+        catCard.className = "folio-404-cats__grid-card";
+
+        const catList = document.createElement("ul");
+        catList.className = "folio-404-cats__grid";
+        catList.dataset.cols = String(catGrid.cols);
+        catList.dataset.count = String(catGrid.totalCount);
+
+        const catBase = payload.categoriesBasePath || "/categories";
+        const makeCatCell = (label: string, href: string, countText: string, isFocus: boolean) => {
+          const li = document.createElement("li");
+          li.className = "folio-404-cats__cell";
+          const a = document.createElement("a");
+          a.className = "folio-404-cats__link";
+          if (isFocus) a.classList.add("folio-404-cats__link--focus");
+          a.href = href;
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "folio-404-cats__name";
+          nameEl.textContent = label;
+
+          const countEl = document.createElement("span");
+          countEl.className = "folio-404-cats__n";
+          countEl.textContent = countText;
+
+          a.append(nameEl, countEl);
+          li.appendChild(a);
+          return li;
+        };
+
+        for (const child of catGrid.items) {
+          catList.appendChild(
+            makeCatCell(
+              child.name,
+              localizePath(`${catBase}/${child.path}`, localeCtx, payload.site, payload.baseUrl),
+              String(child.n),
+              child.path === catGrid.focusedPath
+            )
+          );
+        }
+
+        if (catGrid.hasMore) {
+          catList.appendChild(
+            makeCatCell(
+              labels.viewAll,
+              localizePath(
+                `${catBase}/${catGrid.categoryPath}`,
+                localeCtx,
+                payload.site,
+                payload.baseUrl
+              ),
+              labels.totalCount.replace("{count}", String(catGrid.node.n)),
+              false
+            )
+          );
+        }
+
+        catCard.appendChild(catList);
+        catsHost.append(catTitle, catCard);
+      } else {
+        catsHost.hidden = true;
+      }
+    }
+
+    const items = select404Recommendations(
+      prediction,
+      payload.limit,
+      mulberry32(hashString(`${localeCtx.code}:${localePath}`))
+    );
+
+    if (items.length === 0) {
+      section.hidden = !catsHost || catsHost.hidden;
+      list.replaceChildren();
+      return;
+    }
+
+    section.hidden = false;
+    list.replaceChildren();
+    const frag = document.createDocumentFragment();
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.className = "folio-related__item";
+
+      const a = document.createElement("a");
+      a.className = "folio-related__link";
+      a.href = item.href;
+
+      if (item.categoryName) {
+        const cat = document.createElement("span");
+        cat.className = "folio-related__cat";
+        cat.textContent = item.categoryName;
+        a.appendChild(cat);
+      }
+
+      const name = document.createElement("span");
+      name.className = "folio-related__name";
+      if (item.isBestMatch && labels?.bestMatch) {
+        const cloned = badgeTpl?.content.firstElementChild?.cloneNode(true) as
+          | HTMLElement
+          | undefined;
+        if (cloned) {
+          cloned.textContent = labels.bestMatch;
+          name.appendChild(cloned);
+        }
+      }
+      name.appendChild(document.createTextNode(item.title));
+      a.appendChild(name);
+
+      if (item.description) {
+        const desc = document.createElement("span");
+        desc.className = "folio-related__desc";
+        desc.textContent = item.description;
+        a.appendChild(desc);
+      }
+
+      li.appendChild(a);
+      frag.appendChild(li);
+    }
+    list.appendChild(frag);
+  }
+
+  hydrateNotFoundRelated();
+  document.addEventListener("astro:page-load", hydrateNotFoundRelated);
+</script>

@@ -1,0 +1,228 @@
+/* Starlight Folio Palette — paper-and-ink four-scheme palette (gray / green / cream / dark).
+ * Maps both Starlight --sl-color-* tokens and Folio --folio-* semantic tokens.
+ */
+
+:root,
+::backdrop {
+  /* ===== Dark (default deep warm charcoal, hue 40–45°) ===== */
+  --sl-color-white: #f6f5f1;
+  --sl-color-gray-1: #eeece6;
+  --sl-color-gray-2: #dedbd2;
+  --sl-color-gray-3: #bab5a8;
+  --sl-color-gray-4: #908b7e;
+  --sl-color-gray-5: #3a372f;
+  --sl-color-gray-6: #26241f;
+  --sl-color-gray-7: #1d1c18;
+  --sl-color-black: #161512;
+
+  --sl-hue-orange: 41;
+  --sl-color-orange-low: hsl(41, 44%, 19%);
+  --sl-color-orange: hsl(41, 68%, 60%);
+  --sl-color-orange-high: hsl(41, 75%, 82%);
+  --sl-hue-green: 101;
+  --sl-color-green-low: hsl(101, 34%, 18%);
+  --sl-color-green: hsl(101, 42%, 58%);
+  --sl-color-green-high: hsl(101, 50%, 80%);
+  --sl-hue-blue: 200;
+  --sl-color-blue-low: hsl(200, 40%, 20%);
+  --sl-color-blue: hsl(200, 56%, 64%);
+  --sl-color-blue-high: hsl(200, 65%, 81%);
+  --sl-hue-purple: 281;
+  --sl-color-purple-low: hsl(281, 36%, 21%);
+  --sl-color-purple: hsl(281, 45%, 70%);
+  --sl-color-purple-high: hsl(281, 52%, 83%);
+  --sl-hue-red: 339;
+  --sl-color-red-low: hsl(339, 42%, 20%);
+  --sl-color-red: hsl(339, 66%, 70%);
+  --sl-color-red-high: hsl(339, 68%, 82%);
+
+  /* Accent scale (desaturated indigo hue 226°) */
+  --sl-color-accent-200: #dfe4f2;
+  --sl-color-accent-300: #c4cde6;
+  --sl-color-accent-400: #8797c9;
+  --sl-color-accent-500: #6d7fb4;
+  --sl-color-accent-600: #5064a5;
+  --sl-color-accent-700: #42538a;
+  --sl-color-accent-800: #374470;
+  --sl-color-accent-900: #2e3c6b;
+  --sl-color-accent-low: hsl(226, 36%, 22%);
+  --sl-color-accent: hsl(226, 54%, 69%);
+  --sl-color-accent-high: hsl(226, 62%, 81%);
+
+  --sl-color-fg: #eeece6;
+  --sl-color-text-invert: #161512;
+  --sl-color-bg-nav: var(--sl-color-gray-7);
+  --sl-color-bg-accent: #eeece6;
+  --sl-color-hairline: #322f28;
+  --sl-color-hairline-light: #3a372f;
+  --sl-color-hairline-shade: #161512;
+  --sl-color-backdrop-overlay: hsla(40, 15%, 6%, 0.72);
+
+  /* 8-color highlighter fills (dark translucent tint, ink stays var(--sl-color-fg)) */
+  --folio-hl-yellow: hsla(48, 86%, 36%, 0.44);
+  --folio-hl-orange: hsla(28, 82%, 38%, 0.44);
+  --folio-hl-blue: hsla(202, 82%, 38%, 0.46);
+  --folio-hl-cyan: hsla(186, 78%, 34%, 0.44);
+  --folio-hl-green: hsla(142, 62%, 32%, 0.44);
+  --folio-hl-purple: hsla(272, 64%, 42%, 0.46);
+  --folio-hl-red: hsla(346, 74%, 40%, 0.46);
+  --folio-hl-accent: hsla(226, 70%, 44%, 0.46);
+
+  /* Folio semantic tokens */
+  --folio-canvas: var(--sl-color-black);
+  --folio-surface: var(--sl-color-gray-6);
+  --folio-fg: var(--sl-color-fg);
+  --folio-muted: var(--sl-color-gray-3);
+  --folio-border: var(--sl-color-gray-5);
+  --folio-accent: var(--sl-color-accent);
+  --folio-accent-fg: var(--sl-color-text-invert);
+
+  /* Illustration paper-and-ink fixed palette (non-inverting) */
+  --folio-art-carrier: #faf9f5;
+  --folio-art-ink: #141413;
+  --folio-art-clay: #d97757;
+  --folio-art-cactus: #bcd1ca;
+  --folio-art-heather: #cbcadb;
+  --folio-art-oat: #e3dacc;
+  --folio-art-olive: #788c5d;
+  --folio-art-sky: #6a9bcc;
+  --folio-art-fig: #c46686;
+  --folio-art-coral: #ebcece;
+
+  --sl-shadow-sm: 0 1px 2px hsla(40, 20%, 4%, 0.4);
+  --sl-shadow-md: 0 2px 6px hsla(40, 20%, 4%, 0.35);
+  --sl-shadow-lg: 0 4px 12px hsla(40, 20%, 4%, 0.5);
+}
+
+/* Native controls & Starlight derived light tokens across all light schemes (gray / green / cream) */
+:root[data-mode="light"] {
+  color-scheme: light;
+  --sl-color-text-accent: var(--sl-color-accent);
+  --sl-color-bg-nav: var(--sl-color-gray-7);
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+  --sl-color-bg-accent: var(--sl-color-accent);
+  --folio-hl-yellow: #fef08a;
+  --folio-hl-orange: #fed7aa;
+  --folio-hl-blue: #bae6fd;
+  --folio-hl-cyan: #a5f3fc;
+  --folio-hl-green: #bbf7d0;
+  --folio-hl-purple: #e9d5ff;
+  --folio-hl-red: #fecdd3;
+  --folio-hl-accent: #c7d2fe;
+}
+
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+/* Shared semantic accent colors across light schemes */
+:root[data-theme="cream"],
+:root[data-theme="light"],
+:root[data-theme="green"],
+:root[data-theme="gray"],
+[data-theme="cream"] ::backdrop,
+[data-theme="light"] ::backdrop,
+[data-theme="green"] ::backdrop,
+[data-theme="gray"] ::backdrop {
+  --sl-color-orange-low: hsl(41, 65%, 90%);
+  --sl-color-orange: hsl(41, 55%, 52%);
+  --sl-color-orange-high: hsl(41, 60%, 31%);
+  --sl-color-green-low: hsl(101, 40%, 91%);
+  --sl-color-green: hsl(101, 35%, 45%);
+  --sl-color-green-high: hsl(101, 35%, 26%);
+  --sl-color-blue-low: hsl(200, 45%, 92%);
+  --sl-color-blue: hsl(200, 42%, 39%);
+  --sl-color-blue-high: hsl(200, 48%, 27%);
+  --sl-color-purple-low: hsl(281, 38%, 92%);
+  --sl-color-purple: hsl(281, 28%, 58%);
+  --sl-color-purple-high: hsl(281, 30%, 28%);
+  --sl-color-red-low: hsl(339, 50%, 91%);
+  --sl-color-red: hsl(339, 48%, 45%);
+  --sl-color-red-high: hsl(339, 48%, 38%);
+
+  --sl-color-accent-low: hsl(226, 40%, 92%);
+  --sl-color-accent: hsl(226, 35%, 48%);
+  --sl-color-accent-high: hsl(226, 40%, 30%);
+  --sl-color-bg-inline-code: var(--sl-color-gray-6);
+}
+
+/* ===== Cream (warm paper, hue 44°) ===== */
+:root[data-theme="cream"],
+:root[data-theme="light"],
+[data-theme="cream"] ::backdrop,
+[data-theme="light"] ::backdrop {
+  --sl-color-white: #1e1d1a;
+  --sl-color-gray-1: #1e1d1a;
+  --sl-color-gray-2: #45423b;
+  --sl-color-gray-3: #635f54;
+  --sl-color-gray-4: #817c6e;
+  --sl-color-gray-5: #dcd9d0;
+  --sl-color-gray-6: #eeece7;
+  --sl-color-gray-7: #f3f1ec;
+  --sl-color-black: #f7f4ed;
+
+  --sl-color-fg: #1e1d1a;
+  --sl-color-text-invert: #fbf9f4;
+  --sl-color-bg-accent: #1e1d1a;
+  --sl-color-hairline: #dcd9d0;
+  --sl-color-hairline-light: #dcd9d0;
+  --sl-color-hairline-shade: #dcd9d0;
+  --sl-color-backdrop-overlay: hsla(40, 10%, 15%, 0.55);
+
+  --sl-shadow-sm: 0 1px 2px hsla(40, 10%, 20%, 0.05);
+  --sl-shadow-md: 0 2px 6px hsla(40, 10%, 20%, 0.06);
+  --sl-shadow-lg: 0 4px 12px hsla(40, 10%, 15%, 0.1);
+}
+
+/* ===== Green (sage paper, hue 102°) ===== */
+:root[data-theme="green"],
+[data-theme="green"] ::backdrop {
+  --sl-color-white: #1b1f19;
+  --sl-color-gray-1: #1b1f19;
+  --sl-color-gray-2: #3d4639;
+  --sl-color-gray-3: #586553;
+  --sl-color-gray-4: #73846c;
+  --sl-color-gray-5: #d1dace;
+  --sl-color-gray-6: #e6ede3;
+  --sl-color-gray-7: #ebf2e9;
+  --sl-color-black: #eef5eb;
+
+  --sl-color-fg: #1b1f19;
+  --sl-color-text-invert: #f7fbf5;
+  --sl-color-bg-accent: #1b1f19;
+  --sl-color-hairline: #d1dace;
+  --sl-color-hairline-light: #d1dace;
+  --sl-color-hairline-shade: #d1dace;
+  --sl-color-backdrop-overlay: hsla(102, 10%, 15%, 0.55);
+
+  --sl-shadow-sm: 0 1px 2px hsla(102, 10%, 20%, 0.05);
+  --sl-shadow-md: 0 2px 6px hsla(102, 10%, 20%, 0.06);
+  --sl-shadow-lg: 0 4px 12px hsla(102, 10%, 15%, 0.1);
+}
+
+/* ===== Gray (cool paper, hue 210°) ===== */
+:root[data-theme="gray"],
+[data-theme="gray"] ::backdrop {
+  --sl-color-white: #191c1f;
+  --sl-color-gray-1: #191c1f;
+  --sl-color-gray-2: #394046;
+  --sl-color-gray-3: #535c65;
+  --sl-color-gray-4: #6c7884;
+  --sl-color-gray-5: #d1d6db;
+  --sl-color-gray-6: #e7ebee;
+  --sl-color-gray-7: #edf0f2;
+  --sl-color-black: #f4f5f6;
+
+  --sl-color-fg: #191c1f;
+  --sl-color-text-invert: #fbfcfd;
+  --sl-color-bg-accent: #191c1f;
+  --sl-color-hairline: #d1d6db;
+  --sl-color-hairline-light: #d1d6db;
+  --sl-color-hairline-shade: #d1d6db;
+  --sl-color-backdrop-overlay: hsla(210, 10%, 15%, 0.55);
+
+  --sl-shadow-sm: 0 1px 2px hsla(210, 10%, 20%, 0.05);
+  --sl-shadow-md: 0 2px 6px hsla(210, 10%, 20%, 0.06);
+  --sl-shadow-lg: 0 4px 12px hsla(210, 10%, 15%, 0.1);
+}

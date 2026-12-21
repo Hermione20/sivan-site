@@ -1,0 +1,166 @@
+---
+/**
+ * MobileMenuToggle — Starlight MobileMenuToggle override for Starlight Folio.
+ *
+ * Derived from `@astrojs/starlight` 0.43.x (MIT).
+ * Uses `data-folio-mobile-nav="open"` and `html[data-mode="light"]` so all three
+ * Folio light palettes (gray / green / cream) render with proper light contrast and
+ * iOS Safari / Chrome reliably toggle the mobile drawer without overlapping icons.
+ */
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+
+const openLabel = Astro.locals.t("menuButton.accessibleLabel");
+const closeLabel = folioT(Astro.locals, "folio.sidebar.closeDrawer");
+---
+
+<button
+  type="button"
+  class="sl-menu-button sl-flex md:sl-hidden print:hidden"
+  aria-controls="starlight__sidebar"
+  aria-expanded="false"
+  aria-label={openLabel}
+  data-folio-mobile-menu-toggle
+  data-label-open={openLabel}
+  data-label-close={closeLabel}
+>
+  <svg
+    class="open-menu"
+    aria-hidden="true"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+  >
+    <use href={iconHref("menu")}></use>
+  </svg>
+  <svg
+    class="close-menu"
+    aria-hidden="true"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+  >
+    <use href={iconHref("close")}></use>
+  </svg>
+  <span class="sr-only">{openLabel}</span>
+</button>
+
+<script>
+  import {
+    DESKTOP_MEDIA,
+    MOBILE_NAV_ATTR,
+    isMobileNavOpen,
+    setMobileNavOpen,
+  } from "../lib/mobile-nav.js";
+
+  const desktopMq = matchMedia(DESKTOP_MEDIA);
+
+  function setupMobileMenuToggle(): void {
+    for (const btn of document.querySelectorAll<HTMLButtonElement>(
+      "[data-folio-mobile-menu-toggle]"
+    )) {
+      if (btn.dataset.folioMobileToggleInit) continue;
+      btn.dataset.folioMobileToggleInit = "1";
+      btn.addEventListener("click", () => {
+        setMobileNavOpen(!isMobileNavOpen());
+      });
+    }
+
+    const pane = document.getElementById("starlight__sidebar");
+    if (pane && !pane.dataset.folioMobilePaneLinkInit) {
+      pane.dataset.folioMobilePaneLinkInit = "1";
+      pane.addEventListener("click", event => {
+        if (desktopMq.matches) return;
+        const link = (event.target as Element | null)?.closest("a[href]");
+        if (link) setMobileNavOpen(false);
+      });
+    }
+
+    setMobileNavOpen(isMobileNavOpen());
+  }
+
+  desktopMq.addEventListener("change", event => {
+    if (event.matches && isMobileNavOpen()) setMobileNavOpen(false);
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || desktopMq.matches || !isMobileNavOpen()) return;
+    setMobileNavOpen(false);
+    document.querySelector<HTMLButtonElement>("[data-folio-mobile-menu-toggle]")?.focus();
+  });
+
+  document.addEventListener("astro:before-swap", event => {
+    const doc = (event as unknown as { newDocument?: Document }).newDocument;
+    doc?.documentElement.removeAttribute(MOBILE_NAV_ATTR);
+    setMobileNavOpen(false);
+  });
+
+  document.addEventListener("astro:page-load", setupMobileMenuToggle);
+  setupMobileMenuToggle();
+</script>
+
+<style>
+  @layer starlight.core {
+    button {
+      position: fixed;
+      top: calc((var(--sl-nav-height) - var(--sl-menu-button-size)) / 2);
+      inset-inline-end: var(--sl-nav-pad-x);
+      z-index: var(--sl-z-index-navbar);
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 50%;
+      width: var(--sl-menu-button-size);
+      height: var(--sl-menu-button-size);
+      padding: 0.5rem;
+      background-color: var(--sl-color-white);
+      color: var(--sl-color-black);
+      box-shadow: var(--sl-shadow-md);
+      cursor: pointer;
+    }
+
+    button svg {
+      display: block;
+      width: 1em;
+      height: 1em;
+    }
+
+    button .close-menu {
+      display: none;
+    }
+
+    :global(html[data-folio-mobile-nav="open"]) button,
+    button[aria-expanded="true"] {
+      background-color: var(--sl-color-gray-2);
+      box-shadow: none;
+    }
+
+    :global(html[data-folio-mobile-nav="open"]) button .open-menu,
+    button[aria-expanded="true"] .open-menu {
+      display: none;
+    }
+
+    :global(html[data-folio-mobile-nav="open"]) button .close-menu,
+    button[aria-expanded="true"] .close-menu {
+      display: block;
+    }
+
+    :global(html[data-mode="light"]) button {
+      background-color: var(--sl-color-black);
+      color: var(--sl-color-white);
+    }
+
+    :global(html[data-mode="light"][data-folio-mobile-nav="open"]) button,
+    :global(html[data-mode="light"]) button[aria-expanded="true"] {
+      background-color: var(--sl-color-gray-5);
+    }
+  }
+</style>

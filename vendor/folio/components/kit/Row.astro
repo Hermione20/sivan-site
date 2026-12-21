@@ -1,0 +1,82 @@
+---
+/**
+ * Row — `<RichTable>` row container with header styling, theme-adaptive colors, and border overrides.
+ */
+import {
+  normalizeAlign,
+  normalizeVAlign,
+  resolveCellBorderStyle,
+  resolveColorAttrs,
+  resolveTextColorStyle,
+  type AlignMode,
+  type BorderSidesInput,
+  type BorderStyleMode,
+  type VAlignMode,
+} from "../../lib/kit/rich-table.js";
+
+interface Props {
+  /** Style the entire row as a table header. */
+  header?: boolean;
+  /** Row background semantic color or custom light/dark color. */
+  color?: string | { light?: string; dark?: string };
+  /** Row default text color. */
+  textColor?: string | { light?: string; dark?: string };
+  /** Row default horizontal alignment. */
+  align?: AlignMode;
+  /** Row default vertical alignment. */
+  valign?: VAlignMode;
+  /** Row-level border overrides. */
+  border?: BorderSidesInput;
+  borderTop?: boolean;
+  borderRight?: boolean;
+  borderBottom?: boolean;
+  borderLeft?: boolean;
+  borderColor?: string;
+  borderStyle?: BorderStyleMode;
+  class?: string;
+  style?: string;
+}
+
+const {
+  header = false,
+  color,
+  textColor,
+  align,
+  valign,
+  border,
+  borderTop,
+  borderRight,
+  borderBottom,
+  borderLeft,
+  borderColor,
+  borderStyle,
+  class: className,
+  style: customStyle,
+} = Astro.props;
+
+const { semantic: semanticBg, styleParts: bgParts } = resolveColorAttrs(color, "cell");
+const fgParts = resolveTextColorStyle(textColor);
+const borderParts = resolveCellBorderStyle({
+  border,
+  borderTop,
+  borderRight,
+  borderBottom,
+  borderLeft,
+  borderColor,
+  borderStyle,
+});
+const mergedStyle = [...bgParts, ...fgParts, ...borderParts, customStyle ?? ""]
+  .filter(Boolean)
+  .join(";");
+---
+
+<tr
+  class:list={[className]}
+  data-folio-row-header={header ? "1" : undefined}
+  data-folio-cell-color={semanticBg}
+  data-folio-align={normalizeAlign(align)}
+  data-folio-valign={normalizeVAlign(valign)}
+  style={mergedStyle || undefined}
+>
+  <slot />
+</tr>

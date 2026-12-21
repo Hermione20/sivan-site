@@ -1,0 +1,232 @@
+/* Starlight Folio Answers — opt-in stylesheet for `<details data-answer>`, question folding, and end-of-page appendix. */
+
+.sl-markdown-content details[data-answer] {
+  --answer-border: color-mix(in srgb, var(--sl-color-fg) 14%, transparent);
+  --answer-fg: var(--sl-color-gray-1);
+  margin-block: var(--folio-doc-block-gap, 1.3em);
+  overflow: hidden;
+  border-radius: var(--folio-radius-lg);
+  border: 1px solid var(--answer-border);
+  background: transparent;
+}
+
+.sl-markdown-content details[data-answer] > summary {
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  color: var(--answer-fg);
+}
+
+.sl-markdown-content details[data-answer] > summary::before {
+  content: "";
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  margin-inline-end: 0.55rem;
+  vertical-align: -0.18em;
+  background-color: currentColor;
+  transform: none !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition:
+    mask 0.15s ease,
+    -webkit-mask 0.15s ease;
+}
+
+.sl-markdown-content details[data-answer][open] > summary::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+html.answers-hidden .sl-markdown-content details[data-answer] {
+  display: none;
+}
+
+.sl-markdown-content details[data-answer]:has(> summary:hover):not(:where(.not-content *)) {
+  border-color: var(--answer-border);
+}
+
+.sl-markdown-content details[data-answer] > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sl-markdown-content details[data-answer][open] > summary {
+  border-block-end: 1px solid var(--answer-border);
+}
+
+.sl-markdown-content details[data-answer] > :not(summary) {
+  margin-inline: 1rem;
+  margin-block: 0.75rem 0;
+}
+
+.sl-markdown-content details[data-answer] > :not(summary):last-child {
+  margin-block-end: 1rem;
+}
+
+/* Tables inside collapsible answers: preserve horizontal inset and allow narrow-screen scroll */
+.sl-markdown-content details[data-answer] > .folio-table-wrap {
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+}
+
+.sl-markdown-content details[data-answer] > .folio-table-wrap:has(> table.folio-table--fixed) {
+  width: calc(100% - 2rem);
+}
+
+.sl-markdown-content details[data-answer] > table {
+  display: block;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.sl-markdown-content details[data-answer] ul,
+.sl-markdown-content details[data-answer] ol {
+  padding-inline-start: 1.5rem;
+  list-style-position: outside;
+}
+
+.sl-markdown-content details[data-answer] li > p {
+  margin-block: 0.25rem;
+}
+
+@media screen {
+  :root:not([data-folio-cv="off"]) .sl-markdown-content details[data-answer] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 4.5rem;
+  }
+
+  :root:not([data-folio-cv="off"]) .sl-markdown-content details[data-answer][open] {
+    contain-intrinsic-size: auto 14rem;
+  }
+}
+
+/* Question heading folding (front matter foldQuestionHeadings: true) */
+.folio-qfold-heading {
+  cursor: pointer;
+  user-select: none;
+}
+
+.folio-qfold-heading::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-inline-end: 0.45rem;
+  vertical-align: -0.1em;
+  background-color: currentColor;
+  opacity: 0.65;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.folio-qfold-heading.is-open::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* End-of-page answers appendix (.not-content isolated) */
+.sl-markdown-content .folio-answers-appendix {
+  margin: 2rem 0 0;
+  padding: 1rem 1.15rem 1.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-lg, 12px);
+  background: color-mix(in srgb, var(--sl-color-fg) 4%, var(--sl-color-bg));
+  break-inside: avoid;
+}
+
+.sl-markdown-content .folio-appendix-title {
+  margin: 0 0 0.85rem !important;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--sl-color-white);
+  break-after: avoid;
+}
+
+.sl-markdown-content .folio-appendix-section-title,
+.sl-markdown-content .folio-appendix-essay .folio-appendix-section-title {
+  margin: 0 0 0.5rem !important;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--sl-color-white);
+  break-after: avoid;
+}
+
+.sl-markdown-content .folio-appendix-section,
+.sl-markdown-content .folio-appendix-essay {
+  margin: 0 0 1.1rem;
+}
+
+.sl-markdown-content .folio-appendix-item {
+  margin: 0 0 0.5rem !important;
+  padding: 0;
+  line-height: 1.6;
+  color: var(--sl-color-gray-2);
+  break-inside: avoid;
+}
+
+.sl-markdown-content .folio-appendix-q {
+  margin: 0 0.4rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-color-fg);
+}
+
+.sl-markdown-content .folio-appendix-a {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .folio-appendix-table-wrap {
+  width: 100%;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+}
+
+.sl-markdown-content .folio-appendix-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content .folio-appendix-table th,
+.sl-markdown-content .folio-appendix-table td {
+  margin: 0;
+  border: 1px solid var(--sl-color-gray-5);
+  padding: 0.3em 0.45em;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.sl-markdown-content .folio-appendix-table th {
+  background: color-mix(in srgb, var(--sl-color-fg) 7%, var(--sl-color-bg));
+  font-weight: 700;
+}
+
+.sl-markdown-content .folio-appendix-table .folio-at-q {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .folio-appendix-table .folio-at-a {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sl-markdown-content .folio-appendix-table td.is-empty {
+  border-color: transparent;
+}

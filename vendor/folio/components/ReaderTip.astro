@@ -1,0 +1,464 @@
+---
+/**
+ * ReaderTip — dismissible bilingual announcement bar for reading & answer hints.
+ */
+import { iconHref, type FolioIconName } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+
+type TipIcon = "palette" | "layout" | "sparkles" | "info" | "keyboard";
+type TipSize = "mobile" | "tablet" | "desktop";
+const ALL_SIZES: readonly TipSize[] = ["mobile", "tablet", "desktop"];
+
+interface Props {
+  id?: string;
+  icon?: TipIcon;
+  action?: "prefs" | "none";
+  dismissKey?: string;
+  onlyIf?: string;
+  sizes?: readonly TipSize[];
+  class?: string;
+}
+
+const ICON_MAP: Record<TipIcon, FolioIconName> = {
+  palette: "palette",
+  layout: "columns",
+  sparkles: "sparkle",
+  info: "info",
+  keyboard: "keyboard",
+};
+
+const hasCustom = Astro.slots.has("default");
+const tipId = Astro.props.id ?? (hasCustom ? "custom" : "interaction_expansion");
+
+const defaultIcon: TipIcon = tipId === "answer_mode" ? "info" : "palette";
+const defaultSizes: readonly TipSize[] =
+  tipId === "interaction_expansion" ? ["tablet", "desktop"] : ALL_SIZES;
+
+const icon = Astro.props.icon ?? defaultIcon;
+const action = Astro.props.action ?? (hasCustom ? "none" : "prefs");
+const dismissKey = Astro.props.dismissKey ?? `folio-reader-tip-dismissed:${tipId}`;
+const onlyIf = Astro.props.onlyIf ?? "";
+const sizes = Astro.props.sizes ?? defaultSizes;
+const hiddenSizeClasses = ALL_SIZES.filter(size => !sizes.includes(size)).map(
+  size => `folio-tip--no-${size}`
+);
+const className = Astro.props.class ?? "";
+
+const prefsTitle = folioT(Astro.locals, "folio.prefs.title");
+const openPrefsLabel = folioT(Astro.locals, "folio.tip.openPrefs");
+const tipLabel = folioT(Astro.locals, "folio.tip.label");
+const closeLabel = folioT(Astro.locals, "folio.tip.close");
+---
+
+<aside
+  class:list={["folio-tip", "not-content", ...hiddenSizeClasses, className]}
+  data-tip-visible-sizes={sizes.join(",")}
+  data-folio-tip
+  data-tip-id={tipId}
+  data-dismiss-key={dismissKey}
+  data-only-if={onlyIf}
+  data-pagefind-ignore
+  hidden
+  aria-label={tipLabel}
+>
+  {
+    action === "prefs" ? (
+      <button type="button" class="folio-tip__icon" data-folio-tip-open aria-label={openPrefsLabel}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <use href={iconHref(ICON_MAP[icon])} />
+        </svg>
+      </button>
+    ) : (
+      <span class="folio-tip__icon is-static" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <use href={iconHref(ICON_MAP[icon])} />
+        </svg>
+      </span>
+    )
+  }
+
+  <div class="folio-tip__text">
+    {
+      hasCustom ? (
+        <slot />
+      ) : tipId === "answer_mode" ? (
+        <p>
+          {folioT(Astro.locals, "folio.tip.answerIntro")}{" "}
+          <span class="folio-tip__inline" aria-hidden="true">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            >
+              <use href={iconHref("answer-plus")} />
+            </svg>
+          </span>{" "}
+          <button
+            type="button"
+            class="folio-tip__answer-link"
+            data-folio-tip-answer="expanded"
+            aria-label={folioT(Astro.locals, "folio.answers.expandAll")}
+          >
+            {folioT(Astro.locals, "folio.answers.expanded")}
+          </button>
+          {" / "}
+          <button
+            type="button"
+            class="folio-tip__answer-link"
+            data-folio-tip-answer="collapsed"
+            aria-label={folioT(Astro.locals, "folio.answers.collapseAll")}
+          >
+            {folioT(Astro.locals, "folio.answers.collapsed")}
+          </button>
+          {" / "}
+          <button
+            type="button"
+            class="folio-tip__answer-link"
+            data-folio-tip-answer="hidden"
+            aria-label={folioT(Astro.locals, "folio.answers.hideAll")}
+          >
+            {folioT(Astro.locals, "folio.answers.hidden")}
+          </button>{" "}
+          {folioT(Astro.locals, "folio.tip.answerOr")}{" "}
+          <button type="button" class="folio-tip__link" data-folio-tip-open>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <use href={iconHref("sliders")} />
+            </svg>
+            <span>{prefsTitle}</span>
+          </button>{" "}
+          {folioT(Astro.locals, "folio.tip.answerOutro")}
+        </p>
+      ) : (
+        <p>
+          {folioT(Astro.locals, "folio.tip.layoutBefore")}{" "}
+          <button type="button" class="folio-tip__link" data-folio-tip-open>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <use href={iconHref("sliders")} />
+            </svg>
+            <span>{prefsTitle}</span>
+          </button>{" "}
+          {folioT(Astro.locals, "folio.tip.layoutAfter")}
+        </p>
+      )
+    }
+  </div>
+
+  <button type="button" class="folio-tip__close" data-folio-tip-close aria-label={closeLabel}>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      aria-hidden="true"
+    >
+      <use href={iconHref("close")}></use>
+    </svg>
+  </button>
+</aside>
+
+<script>
+  const TIP_KEY_PREFIX = "folio-reader-tip-dismissed:";
+
+  function storageKey(node: HTMLElement): string {
+    return node.dataset.dismissKey || `${TIP_KEY_PREFIX}${node.dataset.tipId || "default"}`;
+  }
+
+  function initReaderTip(): void {
+    const nodes = document.querySelectorAll<HTMLElement>("[data-folio-tip]");
+    for (const node of nodes) {
+      if (node.dataset.ready === "1") continue;
+      node.dataset.ready = "1";
+
+      const key = storageKey(node);
+      const onlyIf = node.dataset.onlyIf;
+      const visibleSizes = new Set(
+        (node.dataset.tipVisibleSizes || "mobile,tablet,desktop").split(",")
+      );
+
+      const gateOpen = () => {
+        if (!onlyIf) return true;
+        const target = document.querySelector(onlyIf);
+        if (!target) return false;
+        return !target.closest(".folio-encrypted[data-folio-encrypted]");
+      };
+
+      const sync = () => {
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const width = window.innerWidth;
+        const size = width >= 72 * rem ? "desktop" : width >= 50 * rem ? "tablet" : "mobile";
+        if (!visibleSizes.has(size) || !gateOpen()) {
+          node.hidden = true;
+          return;
+        }
+        try {
+          node.hidden = localStorage.getItem(key) === "1";
+        } catch {
+          node.hidden = false;
+        }
+      };
+
+      sync();
+      window.addEventListener("resize", sync);
+      if (onlyIf && document.querySelector(".folio-encrypted[data-folio-encrypted]")) {
+        document.addEventListener("folio:content-unlocked", sync, { once: true });
+      }
+
+      for (const button of node.querySelectorAll<HTMLElement>("[data-folio-tip-answer]")) {
+        button.addEventListener("click", event => {
+          event.preventDefault();
+          const mode = button.dataset.folioTipAnswer;
+          if (!mode) return;
+          document.querySelector<HTMLElement>(`[data-answers-action="${mode}"]`)?.click();
+        });
+      }
+
+      const openPrefs = (event: Event) => {
+        event.stopPropagation();
+        const toggle = document.querySelector<HTMLButtonElement>("[data-folio-prefs-toggle]");
+        if (!toggle) return;
+        toggle.click();
+        toggle.focus({ preventScroll: true });
+      };
+      for (const button of node.querySelectorAll<HTMLElement>("[data-folio-tip-open]")) {
+        button.addEventListener("click", openPrefs);
+      }
+
+      const close = node.querySelector<HTMLButtonElement>("[data-folio-tip-close]");
+      close?.addEventListener("click", () => {
+        try {
+          localStorage.setItem(key, "1");
+        } catch {
+          /* ignore */
+        }
+        node.classList.add("is-closing");
+        const done = () => {
+          node.hidden = true;
+          node.classList.remove("is-closing");
+        };
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) done();
+        else window.setTimeout(done, 220);
+      });
+    }
+  }
+
+  initReaderTip();
+  document.addEventListener("astro:page-load", initReaderTip);
+</script>
+
+<style>
+  .folio-tip {
+    --tip-bg: color-mix(
+      in srgb,
+      var(--sl-color-accent) 10%,
+      var(--sl-color-bg-nav, var(--sl-color-black))
+    );
+    --tip-edge: color-mix(in srgb, var(--sl-color-accent) 28%, var(--sl-color-hairline));
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    box-sizing: border-box;
+    margin: 0.25rem 0 1.25rem;
+    padding: 0.55rem 0.65rem 0.55rem 0.7rem;
+    border: 1px solid var(--tip-edge);
+    border-radius: var(--folio-radius-lg);
+    background: var(--tip-bg);
+    color: var(--sl-color-gray-2);
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    overflow: hidden;
+    transition:
+      opacity 0.2s ease,
+      max-height 0.2s ease,
+      margin 0.2s ease,
+      padding 0.2s ease;
+  }
+
+  .folio-tip[hidden] {
+    display: none !important;
+  }
+
+  .folio-tip.is-closing {
+    max-height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  .folio-tip__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--folio-radius-md);
+    background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
+    color: var(--sl-color-accent);
+    cursor: pointer;
+  }
+
+  .folio-tip__icon.is-static {
+    cursor: default;
+  }
+
+  .folio-tip__icon svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  .folio-tip__text {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .folio-tip__text p {
+    margin: 0;
+  }
+
+  .folio-tip__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2em;
+    white-space: nowrap;
+    vertical-align: -0.12em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+
+  .folio-tip__link svg {
+    width: 0.95em;
+    height: 0.95em;
+    flex: none;
+  }
+
+  .folio-tip__answer-link {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sl-color-accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    cursor: pointer;
+  }
+
+  .folio-tip__answer-link:hover {
+    color: var(--sl-color-accent-high, var(--sl-color-accent));
+  }
+
+  .folio-tip__inline {
+    display: inline-flex;
+    vertical-align: -0.15em;
+    margin-inline: 0.08em;
+  }
+
+  .folio-tip__inline svg {
+    width: 1em;
+    height: 1em;
+  }
+
+  .folio-tip__close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--folio-radius-sm);
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+  }
+
+  .folio-tip__close:hover {
+    background: color-mix(in srgb, var(--sl-color-fg) 8%, transparent);
+    color: var(--sl-color-white);
+  }
+
+  .folio-tip__close svg {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .folio-tip__icon:focus-visible,
+  .folio-tip__link:focus-visible,
+  .folio-tip__answer-link:focus-visible,
+  .folio-tip__close:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 49.999rem) {
+    .folio-tip--no-mobile {
+      display: none !important;
+    }
+  }
+
+  @media (min-width: 50rem) and (max-width: 71.999rem) {
+    .folio-tip--no-tablet {
+      display: none !important;
+    }
+  }
+
+  @media (min-width: 72rem) {
+    .folio-tip--no-desktop {
+      display: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .folio-tip {
+      transition: none;
+    }
+  }
+</style>

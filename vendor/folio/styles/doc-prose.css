@@ -1,0 +1,687 @@
+@import "./callout.css";
+
+/* Starlight Folio Prose — typography scale, tables, blockquotes, TOC guides, markers, image zoom, screen-only content-visibility. */
+
+.sl-markdown-content {
+  font-size: var(--folio-doc-font-size, 12pt);
+  line-height: var(--folio-doc-line-height, 2.05);
+  --sl-content-gap-y: var(--folio-doc-block-gap, 1.3em);
+}
+
+.sl-markdown-content .not-content {
+  font-size: var(--sl-text-base);
+  line-height: var(--sl-line-height);
+}
+
+/* Prose re-entry boundary inside `.not-content` containers (RichTable, Accordion, Callout, Card,
+   Columns, Tabs, Preview, EncryptedContent). Resets outer cell/surface background custom properties
+   so colored table cells or cards never bleed tint into nested child components. */
+.sl-markdown-content .folio-prose-slot {
+  --folio-cell-bg: initial;
+  --folio-cell-bg-dark: initial;
+  --folio-cell-fg: initial;
+  --folio-cell-fg-dark: initial;
+  --folio-surface-bg: initial;
+  --folio-surface-bg-dark: initial;
+  font-size: var(--folio-doc-font-size, 12pt);
+  line-height: 1.85;
+  color: var(--sl-color-gray-2);
+}
+
+.sl-markdown-content .folio-prose-slot > :first-child {
+  margin-top: 0;
+}
+
+.sl-markdown-content .folio-prose-slot > :last-child {
+  margin-bottom: 0;
+}
+
+.sl-markdown-content
+  .folio-prose-slot
+  > :is(
+    p,
+    ul,
+    ol,
+    blockquote,
+    pre,
+    .expressive-code,
+    .folio-table-wrap,
+    .folio-rich-table-wrap,
+    details[data-answer]
+  )
+  + :is(
+    p,
+    ul,
+    ol,
+    blockquote,
+    pre,
+    .expressive-code,
+    .folio-table-wrap,
+    .folio-rich-table-wrap,
+    details[data-answer]
+  ) {
+  margin-top: 0.65em;
+}
+
+.sl-markdown-content .folio-prose-slot :is(ul, ol) {
+  padding-inline-start: 1.35em;
+}
+
+.sl-markdown-content .folio-prose-slot :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--sl-color-white);
+  margin-block: 0.75em 0.35em;
+}
+
+.sl-markdown-content .folio-prose-slot > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0;
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6):not(:where(.not-content *)) {
+  font-weight: 600;
+}
+
+.sl-markdown-content h1:not(:where(.not-content *)) {
+  font-size: 1.6em;
+  line-height: 1.3;
+}
+
+.sl-markdown-content h2:not(:where(.not-content *)) {
+  font-size: 1.35em;
+  line-height: 1.3;
+}
+
+.sl-markdown-content h3:not(:where(.not-content *)) {
+  font-size: 1.15em;
+}
+
+.sl-markdown-content :is(h4, h5, h6):not(:where(.not-content *)) {
+  font-size: 1em;
+  font-weight: 700;
+}
+
+.sl-markdown-content li:not(:where(.not-content *)),
+.sl-markdown-content li > p:not(:where(.not-content *)) {
+  margin-block: 0.25rem;
+}
+
+/* Prose links: dashed underline, accent on hover/focus (restored inside .not-content prose containers) */
+.sl-markdown-content a:not(:where(.not-content *)),
+.sl-markdown-content
+  :is(.kit-accordion-item-body, .folio-encrypted-content, .folio-prose-slot, .sl-steps)
+  a:not(.folio-button):not(.folio-btn):not(.folio-card):not(.sl-link-card):not(
+    .folio-github-card
+  ):not(.folio-bili-card):not(.folio-dropdown-item):not(.folio-heading-anchor) {
+  color: var(--sl-color-fg);
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 4px;
+}
+
+.sl-markdown-content a:is(:hover, :focus-visible):not(:where(.not-content *)),
+.sl-markdown-content
+  :is(.kit-accordion-item-body, .folio-encrypted-content, .folio-prose-slot, .sl-steps)
+  a:is(:hover, :focus-visible):not(.folio-button):not(.folio-btn):not(.folio-card):not(
+    .sl-link-card
+  ):not(.folio-github-card):not(.folio-bili-card):not(.folio-dropdown-item):not(
+    .folio-heading-anchor
+  ) {
+  color: var(--sl-color-text-accent);
+}
+
+.sl-markdown-content :is(code, kbd):not(pre code):not(:where(.not-content *)) {
+  border-radius: var(--folio-radius-xs);
+}
+
+/* BlockToc hierarchy guide lines (5px blank column when skipping H2 -> H4) */
+.folio-toc-item[data-depth="3"],
+.folio-toc-item[data-depth="4"] {
+  position: relative;
+}
+
+.folio-toc-item[data-depth="3"]::before,
+.folio-toc-item[data-depth="4"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(
+    --sl-color-hairline-light,
+    color-mix(in srgb, var(--sl-color-fg) 10%, transparent)
+  );
+}
+
+.folio-toc-item[data-depth="3"]::before {
+  inset-inline-start: 5px;
+}
+
+.folio-toc-item[data-depth="4"]::before {
+  inset-inline-start: 17px;
+}
+
+.folio-toc-item[data-depth="4"][data-parent-depth="3"]::before {
+  box-shadow: -12px 0 0
+    var(--sl-color-hairline-light, color-mix(in srgb, var(--sl-color-fg) 10%, transparent));
+}
+
+/* Tables: wrapped in .folio-table-wrap (rounded frame + overflow-x) with native display:table & 3-state prefs */
+.sl-markdown-content .folio-table-wrap {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  margin-block: var(--folio-doc-block-gap, 1.3em);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md);
+  background: var(--sl-color-bg);
+}
+
+.sl-markdown-content .folio-table-wrap:has(> table.folio-table--fixed) {
+  width: 100%;
+}
+
+.sl-markdown-content .folio-table-wrap > table {
+  display: table;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: transparent;
+  font-size: max(11px, calc(var(--folio-doc-font-size, 12pt) - 2px));
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content .folio-table-wrap > table.folio-table--fixed {
+  width: 100%;
+  table-layout: fixed;
+}
+
+/* 3-state table display preferences (html[data-folio-table] synced by reader-prefs.ts + Head.astro):
+ * - default (wrap): fit small tables centered, wrap wide tables cleanly inside column
+ * - full: stretch all tables (including small tables) to 100% column width with clean wrapping
+ * - scroll: stretch all tables to 100%, auto layout with single-line headers (except .folio-th--wrap) */
+html:not([data-folio-table="scroll"]) .sl-markdown-content .folio-table-wrap [style*="nowrap"] {
+  white-space: normal !important;
+}
+
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .sl-markdown-content
+  .folio-table-wrap,
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .sl-markdown-content
+  .folio-table-wrap
+  > table,
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .sl-markdown-content
+  table:not(.folio-appendix-table):not(:where(.not-content *)) {
+  width: 100%;
+}
+
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .sl-markdown-content
+  details[data-answer]
+  > .folio-table-wrap {
+  width: calc(100% - 2rem);
+}
+
+html[data-folio-table="scroll"] .sl-markdown-content .folio-table-wrap > table {
+  table-layout: auto;
+}
+
+html[data-folio-table="scroll"]
+  .sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  thead
+  th:not(.folio-th--wrap) {
+  white-space: nowrap;
+}
+
+/* Fallback for unwrapped prose tables (e.g. hand-written JSX <table> in MDX) */
+.sl-markdown-content
+  table:not(.folio-table-wrap > table):not(.folio-appendix-table):not(:where(.not-content *)) {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md);
+  background: var(--sl-color-bg);
+  font-size: max(11px, calc(var(--folio-doc-font-size, 12pt) - 2px));
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  :is(th, td) {
+  text-align: start;
+  padding: 0.38em 0.62em;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-inline-start: 1px solid var(--sl-color-gray-5);
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  th {
+  vertical-align: middle;
+}
+
+.sl-markdown-content .folio-table-wrap > table.folio-table--dense :is(th, td) {
+  padding: 0.36em 0.5em;
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  thead
+  th {
+  background: var(--sl-color-gray-6);
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+
+:root[data-mode="light"]
+  .sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  thead
+  th {
+  background: color-mix(in srgb, var(--sl-color-gray-6) 55%, transparent);
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  :is(th, td):first-child {
+  border-inline-start: none;
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  tr:has(> [rowspan])
+  + tr
+  > :is(th, td):first-child {
+  border-inline-start: 1px solid var(--sl-color-gray-5);
+}
+
+.sl-markdown-content .folio-table-wrap > table:has([rowspan]) {
+  border-collapse: collapse;
+  border-style: hidden;
+}
+
+.sl-markdown-content .folio-table-wrap > table:has([rowspan]) :is(th, td) {
+  border: 1px solid var(--sl-color-gray-5);
+}
+
+.sl-markdown-content
+  :is(.folio-table-wrap, table:not(.folio-appendix-table):not(:where(.not-content *)))
+  :is(th, td):not(tr:last-child *) {
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+
+/* Blockquotes */
+.sl-markdown-content blockquote:not(:where(.not-content *)) {
+  border-inline-start: 3px solid color-mix(in srgb, var(--sl-color-fg) 35%, transparent);
+  color: var(--sl-color-gray-3);
+}
+
+/* Markdown extensions: 8-color ==marker=={.variant}, *[abbr]:, image zoom */
+.sl-markdown-content mark.folio-mark {
+  padding: 0.06em 0.32em;
+  border-radius: var(--folio-radius-xs, 4px);
+  background: var(--folio-hl-orange, #fed7aa);
+  color: var(--sl-color-fg);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.sl-markdown-content mark.folio-mark--yellow {
+  background: var(--folio-hl-yellow, #fef08a);
+}
+
+.sl-markdown-content mark:is(.folio-mark--orange, .folio-mark--caution, .folio-mark--warn) {
+  background: var(--folio-hl-orange, #fed7aa);
+}
+
+.sl-markdown-content mark:is(.folio-mark--blue, .folio-mark--info) {
+  background: var(--folio-hl-blue, #bae6fd);
+}
+
+.sl-markdown-content mark.folio-mark--cyan {
+  background: var(--folio-hl-cyan, #a5f3fc);
+}
+
+.sl-markdown-content mark:is(.folio-mark--green, .folio-mark--tip) {
+  background: var(--folio-hl-green, #bbf7d0);
+}
+
+.sl-markdown-content mark:is(.folio-mark--purple, .folio-mark--note) {
+  background: var(--folio-hl-purple, #e9d5ff);
+}
+
+.sl-markdown-content mark:is(.folio-mark--red, .folio-mark--danger) {
+  background: var(--folio-hl-red, #fecdd3);
+}
+
+.sl-markdown-content mark.folio-mark--accent {
+  background: var(--folio-hl-accent, #c7d2fe);
+}
+
+.sl-markdown-content abbr[title],
+.sl-markdown-content abbr[data-folio-abbr] {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, var(--sl-color-text-accent) 60%, currentColor);
+  cursor: help;
+  border-radius: var(--folio-radius-xs, 4px);
+}
+
+.sl-markdown-content abbr[data-folio-abbr]:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+.sl-markdown-content abbr[data-folio-abbr-open="true"] {
+  background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+  text-decoration-color: var(--sl-color-text-accent);
+}
+
+.folio-abbr-popover {
+  position: fixed;
+  inset: auto;
+  z-index: 9990;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  max-inline-size: min(22rem, calc(100vw - 1.5rem));
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-menu, 8px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-white);
+  box-shadow: var(--sl-shadow-lg);
+  font-family: var(--sl-font-system, system-ui, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: break-word;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.folio-abbr-popover[hidden] {
+  display: none !important;
+}
+
+.folio-abbr-popover__body {
+  display: block;
+  max-block-size: min(40dvh, 14rem);
+  overflow-y: auto;
+}
+
+.folio-abbr-popover::before,
+.folio-abbr-popover::after {
+  content: "";
+  position: absolute;
+  left: var(--folio-abbr-arrow-x, 50%);
+  transform: translateX(-50%);
+  pointer-events: none;
+  border-style: solid;
+}
+
+.folio-abbr-popover[data-placement="top"]::before {
+  top: 100%;
+  border-width: 6px 6px 0 6px;
+  border-color: var(--sl-color-gray-5) transparent transparent transparent;
+}
+
+.folio-abbr-popover[data-placement="top"]::after {
+  top: calc(100% - 1px);
+  border-width: 5px 5px 0 5px;
+  border-color: var(--sl-color-bg) transparent transparent transparent;
+}
+
+.folio-abbr-popover[data-placement="bottom"]::before {
+  bottom: 100%;
+  border-width: 0 6px 6px 6px;
+  border-color: transparent transparent var(--sl-color-gray-5) transparent;
+}
+
+.folio-abbr-popover[data-placement="bottom"]::after {
+  bottom: calc(100% - 1px);
+  border-width: 0 5px 5px 5px;
+  border-color: transparent transparent var(--sl-color-bg) transparent;
+}
+
+@media print {
+  .folio-abbr-popover {
+    display: none !important;
+  }
+}
+
+.sl-markdown-content img[data-folio-zoom] {
+  cursor: zoom-in;
+  align-self: flex-start;
+  object-fit: contain;
+}
+
+.sl-markdown-content img[data-folio-zoom]:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 3px;
+  border-radius: var(--folio-radius-xs, 4px);
+}
+
+html.folio-zoom-open {
+  overflow: hidden;
+}
+
+dialog.folio-zoom-dialog {
+  display: none;
+}
+
+dialog.folio-zoom-dialog[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+dialog.folio-zoom-dialog::backdrop {
+  background: color-mix(in srgb, #0e1013 78%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.folio-zoom-close {
+  position: fixed;
+  inset-block-start: clamp(0.75rem, 2vw, 1.25rem);
+  inset-inline-end: clamp(0.75rem, 2vw, 1.25rem);
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #ffffff 24%, transparent);
+  border-radius: var(--folio-radius-control, 8px);
+  background: color-mix(in srgb, #14161a 78%, transparent);
+  color: #f4f5f6;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.folio-zoom-close:hover,
+.folio-zoom-close:focus-visible {
+  background: color-mix(in srgb, #14161a 96%, transparent);
+  border-color: color-mix(in srgb, #ffffff 48%, transparent);
+}
+
+.folio-zoom-close:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.folio-zoom-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  max-inline-size: min(92vw, 1360px);
+  max-block-size: calc(100dvh - 5rem);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.folio-zoom-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 7.5rem);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.folio-zoom-img {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: min(92vw, 1360px);
+  max-block-size: calc(100dvh - 7.5rem);
+  object-fit: contain;
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+  box-shadow: var(--sl-shadow-lg);
+  cursor: zoom-out;
+}
+
+.folio-zoom-img[hidden] {
+  display: none;
+}
+
+/* Vector SVGs without explicit px intrinsic sizing get a clean constrained stage box */
+.folio-zoom-img[data-folio-zoom-svg="1"] {
+  inline-size: min(86vw, 960px);
+  block-size: auto;
+  aspect-ratio: var(--folio-zoom-ar, 16 / 10);
+  max-block-size: calc(100dvh - 7.5rem);
+  padding: 0.75rem;
+  box-sizing: border-box;
+}
+
+.folio-zoom-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-inline-size: min(18rem, 84vw);
+  max-inline-size: min(28rem, 88vw);
+  padding: 1.75rem 2rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-lg, 12px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-fg);
+  text-align: center;
+  box-shadow: var(--sl-shadow-lg);
+}
+
+.folio-zoom-error[hidden] {
+  display: none;
+}
+
+.folio-zoom-error-icon {
+  color: var(--sl-color-orange);
+}
+
+.folio-zoom-error-text {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.folio-zoom-error-alt {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--sl-color-gray-3);
+  overflow-wrap: anywhere;
+}
+
+.folio-zoom-caption {
+  margin: 0;
+  max-inline-size: min(64ch, 90vw);
+  color: #e6e8eb;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.folio-zoom-caption[hidden] {
+  display: none;
+}
+
+/* Figure math foreignObject helper */
+.folio-svg-math {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  line-height: 1;
+}
+
+/* Large-document off-screen skipping (screen only; never in @media print) */
+@media screen {
+  .sl-markdown-content .katex-display,
+  .sl-markdown-content .katex:has(> math[display="block"]) {
+    overflow-x: auto;
+    overflow-y: visible;
+    padding-block: 0.25rem;
+  }
+
+  :root:not([data-folio-cv="off"])
+    .sl-markdown-content
+    :is(.folio-table-wrap, table, blockquote, pre, .expressive-code):not(:where(.not-content *)) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 7.5rem;
+  }
+
+  :root:not([data-folio-cv="off"])
+    .sl-markdown-content
+    > :is(p, ul, ol):not(:where(.not-content *)) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 3.5rem;
+  }
+}
+
+/* Copy guard for restricted pages (`copyable: false`); code blocks remain selectable */
+html[data-folio-copyable="0"] .sl-markdown-content {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html[data-folio-copyable="0"] .sl-markdown-content pre,
+html[data-folio-copyable="0"] .sl-markdown-content code {
+  user-select: text;
+  -webkit-user-select: text;
+}

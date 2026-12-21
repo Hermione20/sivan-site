@@ -1,80 +1,22 @@
-/* ===========================================================================
-   Sivan · theme layer on top of Starlight
-   A quiet "ink + jade" palette, editorial typography, hairline structure.
-   All colours derive from Starlight's semantic variables so light/dark both
-   stay legible.
-   =========================================================================== */
-
 :root {
-  --sl-color-accent-low: #d9ede8;
-  --sl-color-accent: #0b6b60;
-  --sl-color-accent-high: #06463f;
-  --sl-color-text-accent: #0b6b60;
-
   --sivan-hair: var(--sl-color-hairline, var(--sl-color-gray-5));
   --sivan-radius: 12px;
   --sivan-leading: 1.9;
 }
 
-:root[data-theme='dark'] {
-  --sl-color-accent-low: #0c2a26;
-  --sl-color-accent: #5fc2b4;
-  --sl-color-accent-high: #b6ebe2;
-  --sl-color-text-accent: #7ad2c5;
-}
-
-/* --- Home ----------------------------------------------------------------- */
-
-/* Custom pages render their own headlines, so hide Starlight's plain page
-   title ("首页", "文章", …) above them. */
-main:has(.home) h1#_top,
-main:has(.sv-page) h1#_top {
+/* Splash pages supply their own heading, so skip Folio's empty title row. */
+main:has(.mobile-links) > .content-panel:first-child:not(:has(.mobile-links)) {
   display: none;
 }
-
-/* --- Site footer ---------------------------------------------------------- */
-
-.sivan-footer-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.85rem;
-  margin-top: 2.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--sivan-hair);
-  font-size: 0.85rem;
-  color: var(--sl-color-gray-3);
+main:has(.mobile-links) > .content-panel:has(.mobile-links) {
+  border-top: none;
+  padding-top: 1rem;
 }
-
-.sivan-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem 1.15rem;
+.home.not-content .hero h1 {
+  font-size: clamp(2rem, 4vw, 3.1rem);
+  line-height: 1.22;
 }
-
-.sivan-footer-links a {
-  color: var(--sl-color-gray-2);
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-.sivan-footer-links a:hover {
-  color: var(--sl-color-text-accent);
-}
-
-.sivan-footer-copy {
-  margin: 0;
-  font-size: 0.82rem;
-}
-
-.sivan-footer-copy a {
-  color: inherit;
-  text-underline-offset: 0.2em;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-}
-
-.sivan-footer-copy a:hover {
-  color: var(--sl-color-text-accent);
-}
+.home.not-content .metric { margin-block: 0; }
 
 /* --- Listing pages (文章 / 分类 / 标签 / 归档 / 关于) ------------------------ */
 
@@ -259,133 +201,4 @@ main:has(.sv-page) h1#_top {
 
 .sv-prose strong {
   font-weight: 600;
-}
-
-/* --- Mermaid diagrams ------------------------------------------------------ */
-
-.mermaid {
-  display: flex;
-  justify-content: center;
-  margin: 1.5rem 0;
-  overflow-x: auto;
-}
-
-.mermaid svg {
-  max-width: 100%;
-  height: auto;
-}
-
-/* --- Reading experience --------------------------------------------------- */
-
-.sl-markdown-content {
-  line-height: var(--sivan-leading);
-}
-
-.sl-markdown-content :is(h2, h3, h4) {
-  color: var(--sl-color-text);
-  letter-spacing: -0.01em;
-}
-
-.sl-markdown-content h2 {
-  margin-top: 2.6em;
-  padding-bottom: 0.4em;
-  border-bottom: 1px solid var(--sivan-hair);
-  font-weight: 650;
-}
-
-.sl-markdown-content h3 {
-  margin-top: 2em;
-  font-weight: 620;
-}
-
-.sl-markdown-content :where(p, li, td) {
-  letter-spacing: 0.004em;
-}
-
-.sl-markdown-content a:not(.btn) {
-  text-underline-offset: 0.22em;
-  text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  transition: text-decoration-color 0.15s ease;
-}
-
-.sl-markdown-content a:not(.btn):hover {
-  text-decoration-color: currentColor;
-}
-
-.sl-markdown-content blockquote {
-  border-inline-start: 2px solid var(--sl-color-accent);
-  padding-inline-start: 1.1rem;
-  color: var(--sl-color-gray-2);
-  font-style: normal;
-}
-
-.sl-markdown-content :not(pre) > code {
-  padding: 0.1em 0.4em;
-  border: 1px solid var(--sivan-hair);
-  border-radius: 6px;
-  background: var(--sl-color-bg-inline-code, var(--sl-color-gray-6));
-  font-size: 0.88em;
-}
-
-.sl-markdown-content img {
-  border-radius: var(--sivan-radius);
-}
-
-.sl-markdown-content table {
-  display: table;
-  width: 100%;
-  font-size: 0.93rem;
-  border-collapse: collapse;
-}
-
-.sl-markdown-content th {
-  font-weight: 600;
-  text-align: start;
-}
-
-.sl-markdown-content details {
-  margin: 1.25rem 0;
-  padding: 0.85rem 1.1rem;
-  border: 1px solid var(--sivan-hair);
-  border-radius: var(--sivan-radius);
-  background: var(--sl-color-gray-6);
-}
-
-.sl-markdown-content details summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--sl-color-text-accent);
-}
-
-.sl-markdown-content details[open] summary {
-  margin-bottom: 0.6rem;
-  padding-bottom: 0.45rem;
-  border-bottom: 1px solid var(--sivan-hair);
-}
-
-.starlight-aside {
-  border-radius: 10px;
-}
-
-/* --- Print ---------------------------------------------------------------- */
-
-@media print {
-  header, nav, aside, .sidebar, .right-sidebar-panel, sl-sidebar-state-persist,
-  .pagination-links, .banner, footer, .print-hide {
-    display: none !important;
-  }
-  main {
-    max-width: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  .content-panel {
-    border: 0 !important;
-    padding: 0 !important;
-  }
-  .sl-markdown-content details {
-    break-inside: avoid;
-    border: 1px solid #ccc;
-  }
 }

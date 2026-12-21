@@ -1,0 +1,36 @@
+---
+/**
+ * Column — Single track container inside `<Columns>`, providing `.folio-prose-slot` re-entry
+ * and isolated `--folio-surface-bg` styling.
+ */
+import { resolveColorAttrs } from "../../lib/kit/rich-table.js";
+
+interface Props {
+  /** Optional grid column span. */
+  span?: number;
+  /** Optional surface background color (semantic name or custom light/dark color). */
+  color?: string | { light?: string; dark?: string };
+  /** Show subtle rounded border frame (automatically enabled when `color` is set). */
+  bordered?: boolean;
+  class?: string;
+  style?: string;
+}
+
+const { span, color, bordered = false, class: className, style: customStyle } = Astro.props;
+
+const { semantic: semanticBg, styleParts: bgParts } = resolveColorAttrs(color, "surface");
+const hasBox = bordered || Boolean(color);
+const styleParts = [...bgParts];
+if (span && span > 1) styleParts.push(`grid-column:span ${span}`);
+if (customStyle) styleParts.push(customStyle);
+---
+
+<div
+  class:list={["folio-column", { "is-boxed": hasBox }, className]}
+  data-folio-surface-color={semanticBg}
+  style={styleParts.length ? styleParts.join(";") : undefined}
+>
+  <div class="folio-prose-slot">
+    <slot />
+  </div>
+</div>

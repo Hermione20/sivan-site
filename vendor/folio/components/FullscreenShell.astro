@@ -1,0 +1,271 @@
+---
+/**
+ * FullscreenShell — Clean full-viewport Astro layout for interactive workbenches
+ * (e.g. `/mindmap`, practice canvases, full-bleed tools).
+ *
+ * Syncs with Starlight Folio's 4 palettes (`gray` / `green` / `cream` / `dark`),
+ * CJK & Latin font preferences, Shiki code themes, optional MathML/KaTeX stylesheet,
+ * cross-tab `storage` updates (including `[data-folio-theme-btn]` `aria-pressed`),
+ * locale-aware `lang`/`dir`, `100dvh` viewport height, and iOS safe-area insets.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import "../styles/fonts.css";
+import "virtual:starlight-theme-folio/fonts.css";
+import "../styles/palette.css";
+import "../styles/scrollbar.css";
+import "../styles/select-dropdown.css";
+import "../styles/base.css";
+import katexCssUrl from "katex/dist/katex.min.css?url";
+import mathmlCssUrl from "../styles/mathml.css?url";
+import codeThemesCssUrl from "../styles/code-themes.css?url";
+import mapleRegularUrl from "../assets/fonts/MapleMonoNormalNL/MapleMonoNormalNL-Regular.ttf.woff2?url";
+import { FOLIO_CODE_THEME_IDS } from "../lib/code-themes.js";
+import { buildFontRuntimeManifest } from "../lib/fonts.js";
+import { normalizeBaseUrl, resolveLocaleFromPath } from "../lib/locale.js";
+
+interface Props {
+  title: string;
+  description?: string;
+  lang?: string;
+  dir?: "ltr" | "rtl";
+  /** Include MathML / KaTeX stylesheet for formula rendering (default `false`). */
+  math?: boolean;
+  /** Include Folio Shiki semantic code themes stylesheet (default `false`). */
+  codeThemes?: boolean;
+  /** Emit `<meta name="robots" content="noindex, nofollow">` (default `false`). */
+  noindex?: boolean;
+  /** Optional favicon href. */
+  favicon?: string;
+  /** Optional extra class on `<body>`. */
+  bodyClass?: string;
+}
+
+const {
+  title,
+  description = "",
+  lang: langProp,
+  dir: dirProp,
+  math = false,
+  codeThemes = false,
+  noindex = false,
+  favicon,
+  bodyClass,
+} = Astro.props;
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const pathLocale = resolveLocaleFromPath(Astro.url.pathname, folioConfig.site, baseUrl);
+const htmlLang = langProp ?? pathLocale.lang;
+const htmlDir = dirProp ?? pathLocale.dir;
+const mathCssUrl = folioConfig.perf.katexOutput === "mathml" ? mathmlCssUrl : katexCssUrl;
+const watermarkJson = folioConfig.watermark ? JSON.stringify(folioConfig.watermark) : "";
+
+const defaultCjk = folioConfig.fonts.default.cjk;
+const defaultLatin = folioConfig.fonts.default.latin;
+const validCjkIds = folioConfig.fonts.cjk.map(f => f.id);
+const validLatinIds = folioConfig.fonts.latin.map(f => f.id);
+const fontStylesheets = Object.fromEntries(
+  [...folioConfig.fonts.cjk, ...folioConfig.fonts.latin]
+    .filter(f => Boolean(f.stylesheet))
+    .map(f => [f.id, f.stylesheet as string])
+);
+const fontManifestJson = JSON.stringify(buildFontRuntimeManifest(folioConfig.fonts));
+const analyticsCfg = folioConfig.footer.analytics;
+const analyticsScriptsJson =
+  analyticsCfg && analyticsCfg.scripts.length > 0 ? JSON.stringify(analyticsCfg.scripts) : "";
+const analyticsWebsiteId = analyticsCfg ? (analyticsCfg.websiteId ?? "") : "";
+
+const bootstrapScript = `(function () {
+  var d = document.documentElement;
+  var defaultCjk = ${JSON.stringify(defaultCjk)};
+  var defaultLatin = ${JSON.stringify(defaultLatin)};
+  var validCjk = ${JSON.stringify(validCjkIds)};
+  var validLatin = ${JSON.stringify(validLatinIds)};
+  var fontCssMap = ${JSON.stringify(fontStylesheets)};
+  var validCodeThemes = ${JSON.stringify(FOLIO_CODE_THEME_IDS)};
+  function injectFontCss(id) {
+    var href = fontCssMap[id];
+    if (!href || document.head.querySelector('link[data-folio-font-css="' + id + '"]')) return;
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    link.crossOrigin = "anonymous";
+    link.media = "print";
+    link.dataset.folioFontCss = id;
+    link.onload = function () { link.media = "all"; link.dataset.folioFontLoaded = "1"; };
+    link.onerror = function () { link.dataset.folioFontLoaded = "0"; };
+    document.head.appendChild(link);
+  }
+  function resolveTheme(raw) {
+    if (raw === "gray" || raw === "green" || raw === "cream" || raw === "dark") return raw;
+    if (raw === "light") return "cream";
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "gray";
+    } catch (e) {
+      return "gray";
+    }
+  }
+  function syncButtons(theme) {
+    document.querySelectorAll("[data-folio-theme-btn]").forEach(function (b) {
+      var val = b.getAttribute("data-folio-theme-btn");
+      b.setAttribute("aria-pressed", String(val === theme));
+    });
+  }
+  function sync() {
+    var t = null, cjk = null, latin = null, codeTheme = null;
+    try {
+      t = localStorage.getItem("folio-theme") || localStorage.getItem("starlight-theme");
+      cjk = localStorage.getItem("folio-font-cjk");
+      latin = localStorage.getItem("folio-font-latin");
+      codeTheme = localStorage.getItem("folio-code-theme");
+    } catch (e) {}
+    var resolved = resolveTheme(t);
+    var mode = resolved === "dark" ? "dark" : "light";
+    var activeCjk = cjk && validCjk.indexOf(cjk) !== -1 ? cjk : defaultCjk;
+    var activeLatin = latin && validLatin.indexOf(latin) !== -1 ? latin : defaultLatin;
+    d.setAttribute("data-theme", mode);
+    d.setAttribute("data-folio-theme", resolved);
+    d.setAttribute("data-mode", mode);
+    if (codeTheme && codeTheme !== "folio" && validCodeThemes.indexOf(codeTheme) !== -1) {
+      d.setAttribute("data-folio-code-theme", codeTheme);
+    } else {
+      d.removeAttribute("data-folio-code-theme");
+    }
+    d.setAttribute("data-folio-valid-cjk", validCjk.join(","));
+    d.setAttribute("data-folio-valid-latin", validLatin.join(","));
+    d.setAttribute("data-folio-font-cjk", activeCjk);
+    d.setAttribute("data-folio-font-latin", activeLatin);
+    injectFontCss(activeCjk);
+    injectFontCss(activeLatin);
+    syncButtons(resolved);
+  }
+  window.__folioApplyTheme = function (theme) {
+    var resolved = resolveTheme(theme);
+    var mode = resolved === "dark" ? "dark" : "light";
+    d.setAttribute("data-theme", mode);
+    d.setAttribute("data-folio-theme", resolved);
+    d.setAttribute("data-mode", mode);
+    try {
+      localStorage.setItem("folio-theme", resolved);
+      localStorage.setItem("starlight-theme", mode);
+    } catch (e) {}
+    syncButtons(resolved);
+  };
+  sync();
+  window.addEventListener("storage", function (e) {
+    if (
+      e.key === null ||
+      e.key === "folio-theme" ||
+      e.key === "starlight-theme" ||
+      e.key === "folio-code-theme" ||
+      e.key === "folio-font-cjk" ||
+      e.key === "folio-font-latin"
+    ) {
+      sync();
+    }
+  });
+})();`;
+---
+
+<!doctype html>
+<html
+  lang={htmlLang}
+  dir={htmlDir}
+  data-folio-base={baseUrl || "/"}
+  data-folio-watermark={watermarkJson || undefined}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {favicon && <link rel="icon" href={favicon} />}
+    <link rel="preload" as="font" type="font/woff2" href={mapleRegularUrl} crossorigin="" />
+    {math && <link rel="stylesheet" href={mathCssUrl} />}
+    {codeThemes && <link rel="stylesheet" href={codeThemesCssUrl} />}
+    <script is:inline set:html={bootstrapScript} />
+    <slot name="head" />
+  </head>
+  <body
+    class:list={["folio-fullscreen-body", bodyClass]}
+    data-pagefind-ignore
+    data-font-manifest={fontManifestJson}
+    data-folio-shell-analytics={analyticsScriptsJson || undefined}
+    data-folio-shell-website-id={analyticsWebsiteId || undefined}
+  >
+    <slot name="toolbar" />
+    <div class="folio-fullscreen-main">
+      <slot />
+    </div>
+    <script is:inline>
+      (function () {
+        var btns = document.querySelectorAll("[data-folio-theme-btn]");
+        if (!btns.length) return;
+        var current = document.documentElement.getAttribute("data-folio-theme") || "gray";
+        btns.forEach(function (b) {
+          var val = b.getAttribute("data-folio-theme-btn");
+          b.setAttribute("aria-pressed", String(val === current));
+          b.addEventListener("click", function () {
+            if (typeof window.__folioApplyTheme === "function") {
+              window.__folioApplyTheme(val);
+            }
+          });
+        });
+      })();
+    </script>
+    <script>
+      import { scheduleFolioAnalytics } from "../lib/umami-stats.js";
+
+      /* Fullscreen shells do not render Starlight Footer; schedule Umami tracking here when configured. */
+      const rawScripts = document.body.dataset.folioShellAnalytics;
+      if (rawScripts) {
+        try {
+          const scripts = JSON.parse(rawScripts) as unknown;
+          if (Array.isArray(scripts)) {
+            const valid = scripts.filter((s): s is string => typeof s === "string" && s.length > 0);
+            if (valid.length > 0) {
+              scheduleFolioAnalytics(valid, document.body.dataset.folioShellWebsiteId ?? "");
+            }
+          }
+        } catch {
+          // Ignore malformed analytics script config
+        }
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  html,
+  body.folio-fullscreen-body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    min-height: 100dvh;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-fg);
+    font-family: var(--sl-font);
+  }
+
+  body.folio-fullscreen-body {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    overflow: hidden;
+  }
+
+  .folio-fullscreen-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+</style>

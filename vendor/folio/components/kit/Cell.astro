@@ -1,0 +1,197 @@
+---
+/**
+ * Cell — Enhanced `<RichTable>` cell supporting spans, semantic/custom tints,
+ * per-side border toggles, Shiki-highlighted code cells, and arbitrary nested components.
+ */
+import { iconHref } from "../../assets/icons/index.js";
+import { folioT } from "../../i18n/index.js";
+import {
+  getCodeLangLabel,
+  highlightCodeLinesHtml,
+  normalizeCodeLang,
+} from "../../lib/code-highlight.js";
+import {
+  decodeSlotToCode,
+  normalizeAlign,
+  normalizeVAlign,
+  resolveCellBorderStyle,
+  resolveColorAttrs,
+  resolveTextColorStyle,
+  type AlignMode,
+  type BorderSidesInput,
+  type BorderStyleMode,
+  type VAlignMode,
+} from "../../lib/kit/rich-table.js";
+
+interface Props {
+  /** Render as `<th>` instead of `<td>`. */
+  header?: boolean;
+  colspan?: number;
+  rowspan?: number;
+  /** Background semantic color (`muted`/`accent`/`blue`/`green`/`orange`/`purple`/`red`/`yellow`/`cyan`) or custom color. */
+  color?: string | { light?: string; dark?: string };
+  /** Text color (semantic or custom). */
+  textColor?: string | { light?: string; dark?: string };
+  /** Subtle accent left-bar highlight. */
+  highlight?: boolean;
+  align?: AlignMode;
+  valign?: VAlignMode;
+  /** Prevent text wrapping inside this cell. */
+  nowrap?: boolean;
+  width?: string;
+  minWidth?: string;
+  maxWidth?: string;
+  padding?: "none" | "compact" | "normal";
+  /** Render cell as a highlighted code snippet (language name or `true` for plaintext). */
+  code?: boolean | string;
+  /** Explicit code source string (otherwise decoded from the default slot). */
+  codeText?: string;
+  /** Optional header bar title for code cells. */
+  codeTitle?: string;
+  /** Show line numbers in code mode (default `false`). */
+  lineNumbers?: boolean;
+  /** Show copy button in code mode (default `true`). */
+  copyable?: boolean;
+  /** Per-side border override: `true`/`false`, `"none"`, `"top bottom"`, `"-left +bottom"`, or side object. */
+  border?: BorderSidesInput;
+  borderTop?: boolean;
+  borderRight?: boolean;
+  borderBottom?: boolean;
+  borderLeft?: boolean;
+  borderColor?: string;
+  borderStyle?: BorderStyleMode;
+  class?: string;
+  style?: string;
+}
+
+const {
+  header = false,
+  colspan,
+  rowspan,
+  color,
+  textColor,
+  highlight = false,
+  align,
+  valign,
+  nowrap = false,
+  width,
+  minWidth,
+  maxWidth,
+  padding,
+  code,
+  codeText,
+  codeTitle,
+  lineNumbers = false,
+  copyable = true,
+  border,
+  borderTop,
+  borderRight,
+  borderBottom,
+  borderLeft,
+  borderColor,
+  borderStyle,
+  class: className,
+  style: customStyle,
+} = Astro.props;
+
+const isCodeCell = code !== undefined && code !== false;
+let codeHtml = "";
+let codeLang = "plaintext";
+let codeLangLabel = "Code";
+
+if (isCodeCell) {
+  const rawLang = typeof code === "string" ? code : "plaintext";
+  codeLang = normalizeCodeLang(rawLang);
+  codeLangLabel = getCodeLangLabel(rawLang);
+  let source = codeText;
+  if (source === undefined) {
+    const rendered = await Astro.slots.render("default");
+    source = decodeSlotToCode(rendered);
+  }
+  codeHtml = await highlightCodeLinesHtml(source, codeLang);
+}
+
+const { semantic: semanticBg, styleParts: bgParts } = resolveColorAttrs(color, "cell");
+const fgParts = resolveTextColorStyle(textColor);
+const borderParts = resolveCellBorderStyle({
+  border,
+  borderTop,
+  borderRight,
+  borderBottom,
+  borderLeft,
+  borderColor,
+  borderStyle,
+});
+
+const sizeParts: string[] = [];
+if (width) sizeParts.push(`width:${width}`);
+if (minWidth) sizeParts.push(`min-width:${minWidth}`);
+if (maxWidth) sizeParts.push(`max-width:${maxWidth}`);
+
+const mergedStyle = [...bgParts, ...fgParts, ...borderParts, ...sizeParts, customStyle ?? ""]
+  .filter(Boolean)
+  .join(";");
+
+const Tag = header ? "th" : "td";
+const cellPadding = padding ?? (isCodeCell ? "none" : undefined);
+const copyCellLabel = folioT(Astro.locals, "folio.code.copyCell");
+---
+
+<Tag
+  colspan={colspan && colspan > 1 ? colspan : undefined}
+  rowspan={rowspan && rowspan > 1 ? rowspan : undefined}
+  class:list={[className]}
+  data-folio-cell-color={semanticBg}
+  data-folio-cell-hl={highlight ? "1" : undefined}
+  data-folio-align={normalizeAlign(align)}
+  data-folio-valign={normalizeVAlign(valign)}
+  data-folio-nowrap={nowrap ? "1" : undefined}
+  data-folio-pad={cellPadding}
+  data-folio-cell-kind={isCodeCell ? "code" : undefined}
+  style={mergedStyle || undefined}
+>
+  {
+    isCodeCell ? (
+      <div
+        class:list={["folio-cell-code", "not-content", { "folio-code-linenumbers": lineNumbers }]}
+        data-folio-cell-code=""
+      >
+        {(codeTitle || copyable) && (
+          <div class:list={["folio-cell-code-bar", { "is-floating": !codeTitle }]}>
+            {codeTitle && <span class="folio-cell-code-title">{codeTitle}</span>}
+            {codeTitle && codeLang !== "plaintext" && (
+              <span class="folio-cell-code-lang">{codeLangLabel}</span>
+            )}
+            {copyable && (
+              <button
+                class="folio-code-toolbtn folio-cell-code-copy"
+                type="button"
+                data-folio-cell-copy=""
+                aria-label={copyCellLabel}
+                title={copyCellLabel}
+              >
+                <span class="folio-code-icon-copy" aria-hidden="true">
+                  <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                    <use href={iconHref("copy")} />
+                  </svg>
+                </span>
+                <span class="folio-code-icon-check" aria-hidden="true">
+                  <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                    <use href={iconHref("check")} />
+                  </svg>
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+        <pre class="folio-cell-code-pre">
+          <code class={`language-${codeLang}`} set:html={codeHtml} />
+        </pre>
+      </div>
+    ) : (
+      <div class="folio-prose-slot">
+        <slot />
+      </div>
+    )
+  }
+</Tag>

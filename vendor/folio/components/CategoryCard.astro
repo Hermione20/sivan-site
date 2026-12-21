@@ -1,0 +1,345 @@
+---
+/**
+ * CategoryCard — Mutually exclusive subcategory pills (<=8) or recent posts (<=4),
+ * aligned with BrushUp `18b81f9` visual contract.
+ */
+import { iconHref } from "../assets/icons/index.js";
+import { toTransitionName } from "../lib/categories.js";
+
+export interface CategoryCardPost {
+  href: string;
+  title: string;
+}
+
+export interface CategoryCardSubcat {
+  href: string;
+  name: string;
+  count: number;
+}
+
+interface Props {
+  name: string;
+  href: string;
+  totalCount: number;
+  subcats: CategoryCardSubcat[];
+  posts: CategoryCardPost[];
+  subcatsCountLabel?: string;
+  pagesCountLabel?: string;
+  /** Legacy single-line count label fallback. */
+  countLabel?: string;
+  browseLabel: string;
+  /** Transition names already claimed on this page to avoid View Transition aborts. */
+  skipMorph?: string[];
+}
+
+const {
+  name,
+  href,
+  subcats,
+  posts,
+  subcatsCountLabel,
+  pagesCountLabel,
+  countLabel,
+  browseLabel,
+  skipMorph = [],
+} = Astro.props;
+
+const skipSet = new Set(skipMorph);
+const morphFor = (targetHref: string): string | undefined => {
+  const key = toTransitionName(targetHref);
+  return skipSet.has(key) ? undefined : key;
+};
+
+const isSub = subcats.length > 0;
+const entries = isSub
+  ? subcats.slice(0, 8).map(sub => ({ href: sub.href, label: sub.name }))
+  : posts.slice(0, 4).map(post => ({ href: post.href, label: post.title }));
+const titleMorph = morphFor(href);
+
+/** Splits a count label like "共 25 篇文章" or "25 pages" into aligned grid segments. */
+function splitCountLabel(raw?: string): { prefix: string; num: string; suffix: string } | null {
+  if (!raw) return null;
+  const match = /^(.*?)(\d+)(.*)$/.exec(raw.trim());
+  if (!match) return null;
+  return {
+    prefix: match[1].trim(),
+    num: match[2],
+    suffix: match[3].trim(),
+  };
+}
+
+const subcatsCountParts = splitCountLabel(subcatsCountLabel);
+const pagesCountParts = splitCountLabel(pagesCountLabel);
+const hasAlignedCountGrid = Boolean(
+  subcatsCountParts &&
+  pagesCountParts &&
+  Boolean(subcatsCountParts.prefix) === Boolean(pagesCountParts.prefix)
+);
+const hasCountPrefix = Boolean(subcatsCountParts?.prefix || pagesCountParts?.prefix);
+---
+
+<article class="folio-cat-card not-content">
+  <header class="folio-cat-card__head">
+    <h2 class="folio-cat-card__title">
+      <a
+        href={href}
+        transition:name={titleMorph}
+        transition:animate={titleMorph ? "initial" : undefined}>{name}</a
+      >
+    </h2>
+    <div class="folio-cat-card__count">
+      {
+        subcatsCountLabel && pagesCountLabel ? (
+          hasAlignedCountGrid && subcatsCountParts && pagesCountParts ? (
+            <>
+              <span
+                class:list={[
+                  "folio-cat-card__count-line",
+                  !hasCountPrefix && "folio-cat-card__count-line--no-prefix",
+                ]}
+              >
+                {hasCountPrefix && <i>{subcatsCountParts.prefix}</i>}
+                <b>{subcatsCountParts.num}</b>
+                <i>{subcatsCountParts.suffix}</i>
+              </span>
+              <span
+                class:list={[
+                  "folio-cat-card__count-line",
+                  !hasCountPrefix && "folio-cat-card__count-line--no-prefix",
+                ]}
+              >
+                {hasCountPrefix && <i>{pagesCountParts.prefix}</i>}
+                <b>{pagesCountParts.num}</b>
+                <i>{pagesCountParts.suffix}</i>
+              </span>
+            </>
+          ) : (
+            <>
+              <span>{subcatsCountLabel}</span>
+              <span>{pagesCountLabel}</span>
+            </>
+          )
+        ) : (
+          countLabel && <span>{countLabel}</span>
+        )
+      }
+    </div>
+  </header>
+
+  {
+    entries.length > 0 && (
+      <ul class:list={["folio-cat-card__entries", { chips: isSub }]}>
+        {entries.map(entry => {
+          const entryMorph = morphFor(entry.href);
+          return (
+            <li class="folio-cat-card__entry">
+              <a
+                href={entry.href}
+                title={entry.label}
+                transition:name={entryMorph}
+                transition:animate={entryMorph ? "initial" : undefined}
+              >
+                {entry.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    )
+  }
+
+  <a class="folio-cat-card__more" href={href}>
+    <span>{browseLabel}</span>
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <use href={iconHref("arrow-right")}></use>
+    </svg>
+  </a>
+</article>
+
+<style>
+  .folio-cat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    padding: 1.125rem 1.125rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-lg, 12px);
+    background: var(--sl-color-bg);
+    color: inherit;
+    break-inside: avoid;
+  }
+
+  .folio-cat-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--sl-color-hairline);
+  }
+
+  .folio-cat-card__title {
+    margin: 0 !important;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1.375rem;
+    font-weight: 600;
+    line-height: 2rem;
+    color: var(--sl-color-white);
+  }
+
+  .folio-cat-card__title a {
+    color: inherit;
+    text-decoration: none !important;
+  }
+
+  .folio-cat-card__title a:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-cat-card__count {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--sl-color-gray-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* 3-column micro-grid matching BrushUp: prefix / centered number / suffix */
+  .folio-cat-card__count-line {
+    display: inline-grid;
+    grid-template-columns: auto 1.75em auto;
+    column-gap: 0.25em;
+    justify-items: start;
+  }
+
+  .folio-cat-card__count-line--no-prefix {
+    grid-template-columns: auto auto;
+    column-gap: 0.3em;
+  }
+
+  .folio-cat-card__count-line i {
+    font-style: normal;
+  }
+
+  .folio-cat-card__count-line b {
+    font-weight: inherit;
+    justify-self: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-cat-card__count-line--no-prefix b {
+    justify-self: end;
+  }
+
+  .folio-cat-card__entries {
+    --cat-row: 1.75rem;
+    --cat-gap: 0.375rem;
+    margin: 0 !important;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cat-gap);
+  }
+
+  .folio-cat-card__entries:not(.chips) .folio-cat-card__entry {
+    height: var(--cat-row);
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0 !important;
+  }
+
+  .folio-cat-card__entries.chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+  }
+
+  .folio-cat-card__entries.chips .folio-cat-card__entry {
+    height: var(--cat-row);
+    max-width: 100%;
+    min-width: 0;
+    margin: 0 !important;
+  }
+
+  .folio-cat-card__entry a {
+    display: inline-flex;
+    align-items: center;
+    height: var(--cat-row);
+    max-width: 100%;
+    padding: 0 0.625rem;
+    border: 0;
+    background: var(--sl-color-gray-6);
+    border-radius: var(--folio-radius-full, 9999px);
+    color: var(--sl-color-gray-2);
+    font-size: 0.8125rem;
+    line-height: 1;
+    text-decoration: none !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folio-cat-card__entries:not(.chips) .folio-cat-card__entry a {
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 0;
+    color: var(--sl-color-gray-2);
+  }
+
+  .folio-cat-card__entries:not(.chips) .folio-cat-card__entry a::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.3125rem;
+    height: 0.3125rem;
+    border-radius: 50%;
+    background: var(--sl-color-gray-4);
+  }
+
+  .folio-cat-card__entry a:hover,
+  .folio-cat-card__entries:not(.chips) .folio-cat-card__entry a:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-cat-card__more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-start: auto;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--folio-radius-sm, 6px);
+    background: var(--sl-color-gray-6);
+    font-size: 0.8125rem;
+    color: var(--sl-color-gray-2);
+    text-decoration: none !important;
+  }
+
+  .folio-cat-card__more:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-cat-card__more svg {
+    flex-shrink: 0;
+  }
+</style>

@@ -1,0 +1,455 @@
+---
+/**
+ * RichTable — Enhanced layout table container (visually identical to Markdown ```table DSL).
+ *
+ * Supports:
+ * - Cell spanning (`<Cell colspan={2} rowspan={3}>`)
+ * - Theme-adaptive semantic & custom light/dark backgrounds and text colors
+ * - Code cells with build-time Shiki highlighting and copy controls (`code="ts"`)
+ * - Granular per-table, per-row, and per-cell border control
+ * - Arbitrary container & Markdown nesting via `.folio-prose-slot`
+ * - Automatic sync with ReaderPrefs 3-state table layout (`wrap`/`full`/`scroll`) unless locked
+ */
+import { iconHref } from "../../assets/icons/index.js";
+import { folioT } from "../../i18n/index.js";
+import {
+  getCodeLangLabel,
+  highlightCodeLinesHtml,
+  normalizeCodeLang,
+} from "../../lib/code-highlight.js";
+import {
+  normalizeAlign,
+  normalizeVAlign,
+  resolveCellBorderStyle,
+  resolveColLayout,
+  resolveColorAttrs,
+  resolveTextColorStyle,
+  type AlignMode,
+  type BorderSidesInput,
+  type BorderStyleMode,
+  type TableBorderMode,
+  type TableDensity,
+  type TableLayoutMode,
+  type VAlignMode,
+} from "../../lib/kit/rich-table.js";
+
+export interface RichTableCellData {
+  content: string;
+  header?: boolean;
+  colspan?: number;
+  rowspan?: number;
+  color?: string | { light?: string; dark?: string };
+  textColor?: string | { light?: string; dark?: string };
+  highlight?: boolean;
+  align?: AlignMode;
+  valign?: VAlignMode;
+  nowrap?: boolean;
+  width?: string;
+  minWidth?: string;
+  maxWidth?: string;
+  padding?: "none" | "compact" | "normal";
+  border?: BorderSidesInput;
+  borderTop?: boolean;
+  borderRight?: boolean;
+  borderBottom?: boolean;
+  borderLeft?: boolean;
+  borderColor?: string;
+  borderStyle?: BorderStyleMode;
+  code?: boolean | string;
+  codeTitle?: string;
+  lineNumbers?: boolean;
+  copyable?: boolean;
+}
+
+export interface RichTableRowData {
+  header?: boolean;
+  color?: string | { light?: string; dark?: string };
+  textColor?: string | { light?: string; dark?: string };
+  align?: AlignMode;
+  valign?: VAlignMode;
+  border?: BorderSidesInput;
+  borderTop?: boolean;
+  borderRight?: boolean;
+  borderBottom?: boolean;
+  borderLeft?: boolean;
+  borderColor?: string;
+  borderStyle?: BorderStyleMode;
+  cells: Array<string | RichTableCellData>;
+}
+
+interface Props {
+  /** Border mode: `all` (default) | `horizontal` | `outer` | `none`. */
+  border?: TableBorderMode;
+  /** Explicit layout lock; omit to follow ReaderPrefs table display mode (`wrap`/`full`/`scroll`). */
+  layout?: TableLayoutMode;
+  /** Column width spec: e.g. `"1:3"`, `"auto 1fr"`, `"18% 82%"`, or `["22%", "78%"]`. */
+  cols?: string | Array<string | number>;
+  /** Cell padding density. */
+  density?: TableDensity;
+  /** Alternating zebra row tinting on uncolored body rows. */
+  striped?: boolean;
+  /** Prevent text wrapping across cells. */
+  nowrap?: boolean;
+  /** Default horizontal alignment. */
+  align?: AlignMode;
+  /** Default vertical alignment. */
+  valign?: VAlignMode;
+  /** Optional caption rendered above the table. */
+  caption?: string;
+  /** Sticky `<thead>` header rows inside scrollable containers. */
+  stickyHeader?: boolean;
+  /** Rounded outer frame (defaults to `border !== "none"`). */
+  rounded?: boolean;
+  /** Optional structured data rows (alternative to `<Row>`/`<Cell>` slots). */
+  rows?: RichTableRowData[];
+  class?: string;
+}
+
+const {
+  border = "all",
+  layout,
+  cols,
+  density = "normal",
+  striped = false,
+  nowrap = false,
+  align,
+  valign,
+  caption,
+  stickyHeader = false,
+  rounded,
+  rows,
+  class: className,
+} = Astro.props;
+
+const colLayout = resolveColLayout(cols, layout);
+const colList = colLayout.cols;
+const normAlign = normalizeAlign(align);
+const normVAlign = normalizeVAlign(valign);
+const isRounded = rounded ?? border !== "none";
+const hasExplicitLayout = layout !== undefined || colList.length > 0 || nowrap;
+const copyCellLabel = folioT(Astro.locals, "folio.code.copyCell");
+
+interface PreparedCell {
+  isTh: boolean;
+  colspan?: number;
+  rowspan?: number;
+  semanticBg?: string;
+  highlight: boolean;
+  align?: "start" | "center" | "end";
+  valign?: VAlignMode;
+  nowrap: boolean;
+  padding?: string;
+  style?: string;
+  isCode: boolean;
+  codeLang: string;
+  codeLangLabel: string;
+  codeTitle?: string;
+  lineNumbers: boolean;
+  copyable: boolean;
+  codeHtml: string;
+  content: string;
+}
+
+interface PreparedRow {
+  header: boolean;
+  semanticBg?: string;
+  align?: "start" | "center" | "end";
+  valign?: VAlignMode;
+  style?: string;
+  cells: PreparedCell[];
+}
+
+const headRows: PreparedRow[] = [];
+const bodyRows: PreparedRow[] = [];
+
+if (rows && rows.length > 0) {
+  let splitHeaderDone = false;
+  for (const row of rows) {
+    const { semantic: rowBg, styleParts: rowBgParts } = resolveColorAttrs(row.color, "cell");
+    const rowFgParts = resolveTextColorStyle(row.textColor);
+    const rowBorderParts = resolveCellBorderStyle({
+      border: row.border,
+      borderTop: row.borderTop,
+      borderRight: row.borderRight,
+      borderBottom: row.borderBottom,
+      borderLeft: row.borderLeft,
+      borderColor: row.borderColor,
+      borderStyle: row.borderStyle,
+    });
+    const rowStyle = [...rowBgParts, ...rowFgParts, ...rowBorderParts].join(";") || undefined;
+
+    const preparedCells: PreparedCell[] = await Promise.all(
+      row.cells.map(async rawCell => {
+        const cell: RichTableCellData =
+          typeof rawCell === "string" ? { content: rawCell } : rawCell;
+        const isCode = cell.code !== undefined && cell.code !== false;
+        const rawLang = typeof cell.code === "string" ? cell.code : "plaintext";
+        const codeLang = isCode ? normalizeCodeLang(rawLang) : "plaintext";
+        const codeLangLabel = isCode ? getCodeLangLabel(rawLang) : "Code";
+        const codeHtml = isCode ? await highlightCodeLinesHtml(cell.content, codeLang) : "";
+
+        const { semantic: cellBg, styleParts: cellBgParts } = resolveColorAttrs(cell.color, "cell");
+        const cellFgParts = resolveTextColorStyle(cell.textColor);
+        const cellBorderParts = resolveCellBorderStyle({
+          border: cell.border,
+          borderTop: cell.borderTop,
+          borderRight: cell.borderRight,
+          borderBottom: cell.borderBottom,
+          borderLeft: cell.borderLeft,
+          borderColor: cell.borderColor,
+          borderStyle: cell.borderStyle,
+        });
+        const sizeParts: string[] = [];
+        if (cell.width) sizeParts.push(`width:${cell.width}`);
+        if (cell.minWidth) sizeParts.push(`min-width:${cell.minWidth}`);
+        if (cell.maxWidth) sizeParts.push(`max-width:${cell.maxWidth}`);
+
+        const cellStyle =
+          [...cellBgParts, ...cellFgParts, ...cellBorderParts, ...sizeParts].join(";") || undefined;
+
+        return {
+          isTh: cell.header ?? row.header ?? false,
+          colspan: cell.colspan && cell.colspan > 1 ? cell.colspan : undefined,
+          rowspan: cell.rowspan && cell.rowspan > 1 ? cell.rowspan : undefined,
+          semanticBg: cellBg,
+          highlight: cell.highlight === true,
+          align: normalizeAlign(cell.align),
+          valign: normalizeVAlign(cell.valign),
+          nowrap: cell.nowrap === true,
+          padding: cell.padding ?? (isCode ? "none" : undefined),
+          style: cellStyle,
+          isCode,
+          codeLang,
+          codeLangLabel,
+          codeTitle: cell.codeTitle,
+          lineNumbers: cell.lineNumbers === true,
+          copyable: cell.copyable !== false,
+          codeHtml,
+          content: cell.content,
+        };
+      })
+    );
+
+    const prepared: PreparedRow = {
+      header: row.header === true,
+      semanticBg: rowBg,
+      align: normalizeAlign(row.align),
+      valign: normalizeVAlign(row.valign),
+      style: rowStyle,
+      cells: preparedCells,
+    };
+
+    if (!splitHeaderDone && row.header && bodyRows.length === 0) {
+      headRows.push(prepared);
+    } else {
+      splitHeaderDone = true;
+      bodyRows.push(prepared);
+    }
+  }
+}
+---
+
+<div
+  class:list={["folio-rich-table-wrap", "not-content", { "is-rounded": isRounded }, className]}
+  data-folio-rich-table=""
+  data-folio-border={border}
+  data-folio-layout={layout}
+  data-folio-col-mode={colLayout.colMode}
+  data-folio-layout-locked={hasExplicitLayout ? "1" : undefined}
+  data-folio-density={density}
+  data-folio-striped={striped ? "1" : undefined}
+  data-folio-nowrap={nowrap ? "1" : undefined}
+  data-folio-align={normAlign}
+  data-folio-valign={normVAlign}
+  data-folio-sticky={stickyHeader ? "1" : undefined}
+>
+  <table class="folio-rich-table">
+    {caption && <caption class="folio-rich-table-caption">{caption}</caption>}
+    {
+      colList.length > 0 && (
+        <colgroup>
+          {colList.map(c => (
+            <col
+              data-folio-col-auto={c.isAuto ? "1" : undefined}
+              style={c.width ? `width:${c.width}` : undefined}
+            />
+          ))}
+        </colgroup>
+      )
+    }
+    {
+      rows && rows.length > 0 ? (
+        <>
+          {headRows.length > 0 && (
+            <thead>
+              {headRows.map(row => (
+                <tr
+                  data-folio-row-header="1"
+                  data-folio-cell-color={row.semanticBg}
+                  data-folio-align={row.align}
+                  data-folio-valign={row.valign}
+                  style={row.style}
+                >
+                  {row.cells.map(cell => {
+                    const Tag = cell.isTh ? "th" : "td";
+                    return (
+                      <Tag
+                        colspan={cell.colspan}
+                        rowspan={cell.rowspan}
+                        data-folio-cell-color={cell.semanticBg}
+                        data-folio-cell-hl={cell.highlight ? "1" : undefined}
+                        data-folio-align={cell.align}
+                        data-folio-valign={cell.valign}
+                        data-folio-nowrap={cell.nowrap ? "1" : undefined}
+                        data-folio-pad={cell.padding}
+                        data-folio-cell-kind={cell.isCode ? "code" : undefined}
+                        style={cell.style}
+                      >
+                        {cell.isCode ? (
+                          <div
+                            class:list={[
+                              "folio-cell-code",
+                              "not-content",
+                              { "folio-code-linenumbers": cell.lineNumbers },
+                            ]}
+                            data-folio-cell-code=""
+                          >
+                            {(cell.codeTitle || cell.copyable) && (
+                              <div
+                                class:list={[
+                                  "folio-cell-code-bar",
+                                  { "is-floating": !cell.codeTitle },
+                                ]}
+                              >
+                                {cell.codeTitle && (
+                                  <span class="folio-cell-code-title">{cell.codeTitle}</span>
+                                )}
+                                {cell.codeTitle && cell.codeLang !== "plaintext" && (
+                                  <span class="folio-cell-code-lang">{cell.codeLangLabel}</span>
+                                )}
+                                {cell.copyable && (
+                                  <button
+                                    class="folio-code-toolbtn folio-cell-code-copy"
+                                    type="button"
+                                    data-folio-cell-copy=""
+                                    aria-label={copyCellLabel}
+                                    title={copyCellLabel}
+                                  >
+                                    <span class="folio-code-icon-copy" aria-hidden="true">
+                                      <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                                        <use href={iconHref("copy")} />
+                                      </svg>
+                                    </span>
+                                    <span class="folio-code-icon-check" aria-hidden="true">
+                                      <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                                        <use href={iconHref("check")} />
+                                      </svg>
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            <pre class="folio-cell-code-pre">
+                              <code class={`language-${cell.codeLang}`} set:html={cell.codeHtml} />
+                            </pre>
+                          </div>
+                        ) : (
+                          <div class="folio-prose-slot">{cell.content}</div>
+                        )}
+                      </Tag>
+                    );
+                  })}
+                </tr>
+              ))}
+            </thead>
+          )}
+          {bodyRows.length > 0 && (
+            <tbody>
+              {bodyRows.map(row => (
+                <tr
+                  data-folio-row-header={row.header ? "1" : undefined}
+                  data-folio-cell-color={row.semanticBg}
+                  data-folio-align={row.align}
+                  data-folio-valign={row.valign}
+                  style={row.style}
+                >
+                  {row.cells.map(cell => {
+                    const Tag = cell.isTh ? "th" : "td";
+                    return (
+                      <Tag
+                        colspan={cell.colspan}
+                        rowspan={cell.rowspan}
+                        data-folio-cell-color={cell.semanticBg}
+                        data-folio-cell-hl={cell.highlight ? "1" : undefined}
+                        data-folio-align={cell.align}
+                        data-folio-valign={cell.valign}
+                        data-folio-nowrap={cell.nowrap ? "1" : undefined}
+                        data-folio-pad={cell.padding}
+                        data-folio-cell-kind={cell.isCode ? "code" : undefined}
+                        style={cell.style}
+                      >
+                        {cell.isCode ? (
+                          <div
+                            class:list={[
+                              "folio-cell-code",
+                              "not-content",
+                              { "folio-code-linenumbers": cell.lineNumbers },
+                            ]}
+                            data-folio-cell-code=""
+                          >
+                            {(cell.codeTitle || cell.copyable) && (
+                              <div
+                                class:list={[
+                                  "folio-cell-code-bar",
+                                  { "is-floating": !cell.codeTitle },
+                                ]}
+                              >
+                                {cell.codeTitle && (
+                                  <span class="folio-cell-code-title">{cell.codeTitle}</span>
+                                )}
+                                {cell.codeTitle && cell.codeLang !== "plaintext" && (
+                                  <span class="folio-cell-code-lang">{cell.codeLangLabel}</span>
+                                )}
+                                {cell.copyable && (
+                                  <button
+                                    class="folio-code-toolbtn folio-cell-code-copy"
+                                    type="button"
+                                    data-folio-cell-copy=""
+                                    aria-label={copyCellLabel}
+                                    title={copyCellLabel}
+                                  >
+                                    <span class="folio-code-icon-copy" aria-hidden="true">
+                                      <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                                        <use href={iconHref("copy")} />
+                                      </svg>
+                                    </span>
+                                    <span class="folio-code-icon-check" aria-hidden="true">
+                                      <svg class="folio-code-toolbtn-icon" viewBox="0 0 24 24">
+                                        <use href={iconHref("check")} />
+                                      </svg>
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            <pre class="folio-cell-code-pre">
+                              <code class={`language-${cell.codeLang}`} set:html={cell.codeHtml} />
+                            </pre>
+                          </div>
+                        ) : (
+                          <div class="folio-prose-slot">{cell.content}</div>
+                        )}
+                      </Tag>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </>
+      ) : (
+        <slot />
+      )
+    }
+  </table>
+</div>

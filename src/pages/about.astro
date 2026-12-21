@@ -1,12 +1,11 @@
 ---
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SivanPage from '../components/SivanPage.astro';
 ---
 
-<StarlightPage
-  frontmatter={{ title: '关于', description: '关于本站', tableOfContents: false }}
-  hasSidebar={false}
+<SivanPage
+  frontmatter={{ title: '关于', description: '关于本站' }}
 >
-  <div class="sv-page">
+  <div class="sv-page not-content">
     <header class="sv-head">
       <h1>关于</h1>
       <p>Sivan · 个人知识库</p>
@@ -29,4 +28,4 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
       </ul>
     </div>
   </div>
-</StarlightPage>
+</SivanPage>

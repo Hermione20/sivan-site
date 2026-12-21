@@ -1,0 +1,689 @@
+---
+/**
+ * ThemeSelect — overrides Starlight's ThemeSelect with a custom paper-and-ink palette
+ * dropdown plus an expandable Shiki code-highlighting theme picker (Decision #3).
+ *
+ * - Smooth open/close, flip, and FLIP height/width transitions via `PopoverManager`.
+ * - Paper schemes: `system` first, followed by configured `accents` (`gray`, `green`, `cream`, `dark`).
+ * - Code themes: `folio` default (synced with `palette.css`) + 11 curated Shiki presets,
+ *   switching via 0-JS CSS variables and synced live with `ReaderPrefs`.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT, type FolioTranslationKey } from "../i18n/index.js";
+import { FOLIO_CODE_THEMES } from "../lib/code-themes.js";
+import { isZhLang } from "../lib/locale.js";
+import type { FolioAccent } from "../options.js";
+
+const lang = Astro.locals.starlightRoute?.lang;
+const isZh = isZhLang(lang);
+const label = folioT(Astro.locals, "folio.theme.label");
+const codeThemeLabel = folioT(Astro.locals, "folio.theme.codeTheme");
+
+const accentLabelKeys: Record<FolioAccent, FolioTranslationKey> = {
+  gray: "folio.theme.gray",
+  green: "folio.theme.green",
+  cream: "folio.theme.cream",
+  dark: "folio.theme.dark",
+};
+
+const swatchColors: Record<FolioAccent, string> = {
+  gray: "#f4f5f6",
+  green: "#eef5eb",
+  cream: "#f7f4ed",
+  dark: "#161512",
+};
+
+const menuItems = [
+  { value: "system" as const, label: folioT(Astro.locals, "folio.theme.system"), swatch: null },
+  ...folioConfig.accents.map(accent => ({
+    value: accent,
+    label: folioT(Astro.locals, accentLabelKeys[accent]),
+    swatch: swatchColors[accent],
+  })),
+];
+
+const codeThemeItems = FOLIO_CODE_THEMES.map(theme => ({
+  id: theme.id,
+  label: isZh ? theme.labelZh : theme.label,
+  swatches: theme.swatches,
+}));
+---
+
+<div class="folio-theme-select not-content" data-folio-theme-select>
+  <button
+    type="button"
+    class="folio-theme-trigger"
+    data-folio-theme-trigger
+    aria-haspopup="menu"
+    aria-expanded="false"
+    aria-label={label}
+    title={label}
+  >
+    <svg
+      class="folio-theme-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <use href={iconHref("palette")}></use>
+    </svg>
+  </button>
+
+  <div
+    class="folio-theme-menu"
+    role="menu"
+    hidden
+    data-folio-theme-menu
+    data-folio-popover=""
+    aria-label={label}
+  >
+    <ul class="folio-theme-list" role="none">
+      {
+        menuItems.map(item => (
+          <li role="none">
+            <button
+              type="button"
+              role="menuitemradio"
+              class="folio-theme-item folio-menu-option"
+              data-folio-theme-option={item.value}
+              aria-checked="false"
+              tabindex="-1"
+            >
+              {item.swatch ? (
+                <span
+                  class="folio-theme-swatch"
+                  style={`background:${item.swatch}`}
+                  aria-hidden="true"
+                />
+              ) : (
+                <svg
+                  class="folio-theme-system-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href={iconHref("monitor")} />
+                </svg>
+              )}
+              <span class="folio-theme-item-label">{item.label}</span>
+            </button>
+          </li>
+        ))
+      }
+    </ul>
+
+    <div class="folio-theme-divider" role="separator" aria-hidden="true"></div>
+
+    <div class="folio-theme-code-section" data-folio-code-section>
+      <button
+        type="button"
+        class="folio-theme-code-toggle"
+        data-folio-code-toggle
+        aria-expanded="false"
+      >
+        <span class="folio-theme-code-head">
+          <span class="folio-theme-code-title">{codeThemeLabel}</span>
+          <span class="folio-theme-code-current" data-folio-code-current>
+            {codeThemeItems[0].label}
+          </span>
+        </span>
+        <svg
+          class="folio-theme-code-caret"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <use href={iconHref("chevron-down")}></use>
+        </svg>
+      </button>
+
+      <ul
+        class="folio-theme-code-list"
+        role="group"
+        aria-label={codeThemeLabel}
+        hidden
+        data-folio-code-list
+      >
+        {
+          codeThemeItems.map(theme => (
+            <li role="none">
+              <button
+                type="button"
+                role="menuitemradio"
+                class="folio-theme-code-item folio-menu-option folio-menu-option--compact"
+                data-folio-code-option={theme.id}
+                data-folio-code-label={theme.label}
+                aria-checked={theme.id === "folio" ? "true" : "false"}
+                tabindex="-1"
+              >
+                <span class="folio-code-dots" aria-hidden="true">
+                  <span style={`background:${theme.swatches[0]}`} />
+                  <span style={`background:${theme.swatches[1]}`} />
+                  <span style={`background:${theme.swatches[2]}`} />
+                </span>
+                <span class="folio-theme-item-label">{theme.label}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  import {
+    animatePopoverBounds,
+    notifyPopoverOpen,
+    registerPopover,
+  } from "../lib/popover-manager.js";
+  import {
+    PREFS_EVENT,
+    applyAll,
+    applyThemeOnly,
+    applyViewport,
+    readCodeTheme,
+    readThemeChoice,
+    setPref,
+    type ThemeChoice,
+  } from "../lib/reader-prefs.js";
+
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const darkMq = matchMedia("(prefers-color-scheme: dark)");
+
+  function runThemeTransition(apply: () => void): void {
+    const startVT = (
+      document as Document & {
+        startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+      }
+    ).startViewTransition;
+    if (typeof startVT !== "function" || reducedMotion()) {
+      apply();
+      return;
+    }
+    document.documentElement.classList.add("theme-transition");
+    const transition = startVT.call(document, apply);
+    transition.finished.finally(() => {
+      document.documentElement.classList.remove("theme-transition");
+    });
+  }
+
+  function syncThemeMenus(): void {
+    const currentTheme = readThemeChoice();
+    const currentCode = readCodeTheme();
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-theme-select]")) {
+      for (const item of root.querySelectorAll<HTMLButtonElement>("[data-folio-theme-option]")) {
+        const active = item.dataset.folioThemeOption === currentTheme;
+        item.setAttribute("aria-checked", active ? "true" : "false");
+      }
+      let activeCodeLabel = "";
+      for (const item of root.querySelectorAll<HTMLButtonElement>("[data-folio-code-option]")) {
+        const active = item.dataset.folioCodeOption === currentCode;
+        item.setAttribute("aria-checked", active ? "true" : "false");
+        if (active) activeCodeLabel = item.dataset.folioCodeLabel ?? item.textContent?.trim() ?? "";
+      }
+      const currentEl = root.querySelector<HTMLElement>("[data-folio-code-current]");
+      if (currentEl && activeCodeLabel) {
+        currentEl.textContent = activeCodeLabel;
+      }
+    }
+  }
+
+  function closeAllMenus(except?: HTMLElement): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-theme-select]")) {
+      if (root === except) continue;
+      const trigger = root.querySelector<HTMLButtonElement>("[data-folio-theme-trigger]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-theme-menu]");
+      if (menu && !menu.hidden) {
+        menu.hidden = true;
+        trigger?.setAttribute("aria-expanded", "false");
+      }
+    }
+  }
+
+  function positionThemeMenu(root: HTMLElement, menu: HTMLElement): void {
+    const triggerRect = root.getBoundingClientRect();
+    const menuHeight = menu.getBoundingClientRect().height || 180;
+    const spaceBelow = window.innerHeight - triggerRect.bottom - 12;
+    const spaceAbove = triggerRect.top - 12;
+    if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+      menu.setAttribute("data-flip", "up");
+    } else {
+      menu.removeAttribute("data-flip");
+    }
+  }
+
+  function initThemeSelect(): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-theme-select]")) {
+      if (root.dataset.folioThemeInit === "1") continue;
+      root.dataset.folioThemeInit = "1";
+
+      const trigger = root.querySelector<HTMLButtonElement>("[data-folio-theme-trigger]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-theme-menu]");
+      const items = Array.from(
+        root.querySelectorAll<HTMLButtonElement>("[data-folio-theme-option]")
+      );
+      const codeToggle = root.querySelector<HTMLButtonElement>("[data-folio-code-toggle]");
+      const codeList = root.querySelector<HTMLElement>("[data-folio-code-list]");
+      const codeItems = Array.from(
+        root.querySelectorAll<HTMLButtonElement>("[data-folio-code-option]")
+      );
+      if (!trigger || !menu || items.length === 0) continue;
+
+      const getFocusableItems = (): HTMLButtonElement[] => {
+        const list: HTMLButtonElement[] = [...items];
+        if (codeToggle) list.push(codeToggle);
+        if (codeList && !codeList.hidden) list.push(...codeItems);
+        return list;
+      };
+
+      const closeMenu = (restoreFocus = false) => {
+        if (menu.hidden) return;
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        if (codeList && !codeList.hidden) {
+          codeList.hidden = true;
+          codeToggle?.setAttribute("aria-expanded", "false");
+        }
+        if (restoreFocus) trigger.focus();
+      };
+
+      const openMenu = (focusSelected: boolean) => {
+        closeAllMenus(root);
+        notifyPopoverOpen(root);
+        menu.hidden = false;
+        positionThemeMenu(root, menu);
+        trigger.setAttribute("aria-expanded", "true");
+        if (focusSelected) {
+          const target = items.find(el => el.getAttribute("aria-checked") === "true") ?? items[0];
+          target?.focus();
+        }
+      };
+
+      registerPopover({ root, menu, close: closeMenu });
+
+      trigger.addEventListener("click", () => {
+        if (menu.hidden) openMenu(true);
+        else closeMenu(false);
+      });
+
+      trigger.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openMenu(true);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          openMenu(false);
+          const focusables = getFocusableItems();
+          focusables[focusables.length - 1]?.focus();
+        }
+      });
+
+      menu.addEventListener("keydown", e => {
+        const focusables = getFocusableItems();
+        const idx = focusables.indexOf(document.activeElement as HTMLButtonElement);
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeMenu(true);
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          focusables[(idx + 1 + focusables.length) % focusables.length]?.focus();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          focusables[(idx - 1 + focusables.length) % focusables.length]?.focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          focusables[0]?.focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          focusables[focusables.length - 1]?.focus();
+        } else if (e.key === "Tab") {
+          closeMenu(false);
+        }
+      });
+
+      for (const item of items) {
+        item.addEventListener("click", () => {
+          const next = item.dataset.folioThemeOption as ThemeChoice | undefined;
+          if (!next) return;
+          closeMenu(true);
+          runThemeTransition(() => {
+            setPref("theme", next);
+          });
+        });
+      }
+
+      if (codeToggle && codeList) {
+        codeToggle.addEventListener("click", e => {
+          e.stopPropagation();
+          const willOpen = codeList.hidden;
+          animatePopoverBounds(menu, () => {
+            codeList.hidden = !willOpen;
+            codeToggle.setAttribute("aria-expanded", String(willOpen));
+            positionThemeMenu(root, menu);
+          });
+          if (willOpen) {
+            const activeOpt =
+              codeItems.find(el => el.getAttribute("aria-checked") === "true") ?? codeItems[0];
+            requestAnimationFrame(() => activeOpt?.scrollIntoView({ block: "nearest" }));
+          }
+        });
+
+        for (const item of codeItems) {
+          item.addEventListener("click", e => {
+            e.stopPropagation();
+            const nextCode = item.dataset.folioCodeOption;
+            if (!nextCode) return;
+            setPref("codeTheme", nextCode);
+            syncThemeMenus();
+          });
+        }
+      }
+    }
+    syncThemeMenus();
+  }
+
+  let globalBound = false;
+  function bindGlobalThemeListeners(): void {
+    if (globalBound) return;
+    globalBound = true;
+
+    document.addEventListener("click", e => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("[data-folio-theme-select]")) closeAllMenus();
+    });
+
+    darkMq.addEventListener("change", () => {
+      if (readThemeChoice() === "system") {
+        applyThemeOnly(document);
+        document.dispatchEvent(
+          new CustomEvent(PREFS_EVENT, { detail: { kind: "theme", value: "system" } })
+        );
+      }
+    });
+
+    document.addEventListener(PREFS_EVENT, syncThemeMenus);
+
+    const copyFontMetaAttrs = (targetDoc: Document) => {
+      const src = document.documentElement;
+      const dst = targetDoc.documentElement;
+      for (const attr of [
+        "data-folio-default-cjk",
+        "data-folio-default-latin",
+        "data-folio-valid-cjk",
+        "data-folio-valid-latin",
+      ]) {
+        const val = src.getAttribute(attr);
+        if (val !== null && !dst.hasAttribute(attr)) {
+          dst.setAttribute(attr, val);
+        }
+      }
+    };
+
+    document.addEventListener("astro:before-swap", rawEvent => {
+      const event = rawEvent as Event & { newDocument?: Document; swap?: () => void };
+      if (event.newDocument) {
+        copyFontMetaAttrs(event.newDocument);
+        applyAll(event.newDocument, window.innerWidth);
+      }
+      if (typeof event.swap === "function") {
+        const origSwap = event.swap;
+        event.swap = () => {
+          origSwap();
+          applyAll(document, window.innerWidth);
+        };
+      }
+    });
+
+    document.addEventListener("astro:after-swap", () => {
+      applyAll(document, window.innerWidth);
+      initThemeSelect();
+    });
+
+    document.addEventListener("astro:page-load", () => {
+      applyViewport(document, window.innerWidth);
+      initThemeSelect();
+    });
+
+    window.addEventListener(
+      "resize",
+      () => {
+        applyViewport(document, window.innerWidth);
+        for (const root of document.querySelectorAll<HTMLElement>("[data-folio-theme-select]")) {
+          const menu = root.querySelector<HTMLElement>("[data-folio-theme-menu]");
+          if (menu && !menu.hidden) {
+            animatePopoverBounds(menu, () => positionThemeMenu(root, menu));
+          }
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  bindGlobalThemeListeners();
+  applyAll(document, window.innerWidth);
+  initThemeSelect();
+</script>
+
+<style>
+  .folio-theme-select {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .folio-theme-trigger {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--folio-ctrl-h, 2.25rem);
+    block-size: var(--folio-ctrl-h, 2.25rem);
+    margin: 0 !important;
+    padding: 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-control);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .folio-theme-trigger:hover,
+  .folio-theme-trigger:focus-visible {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-fg);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-theme-trigger:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .folio-theme-icon {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+  }
+
+  .folio-theme-menu {
+    position: absolute;
+    inset-block-start: calc(100% + 0.4rem);
+    inset-inline-end: 0;
+    z-index: 40;
+    min-inline-size: 12.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 !important;
+    padding: 0.3rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-menu);
+    background: var(--sl-color-bg);
+    box-shadow: var(--sl-shadow-md);
+  }
+
+  .folio-theme-menu[data-flip="up"] {
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 0.4rem);
+  }
+
+  .folio-theme-menu[hidden] {
+    display: none;
+  }
+
+  .folio-theme-list,
+  .folio-theme-code-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 !important;
+    padding: 0;
+    list-style: none;
+  }
+
+  .folio-theme-list li,
+  .folio-theme-code-list li {
+    margin: 0 !important;
+    padding: 0;
+  }
+
+  .folio-theme-swatch {
+    display: inline-block;
+    inline-size: 14px;
+    block-size: 14px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    border: 1px solid color-mix(in srgb, var(--sl-color-fg) 24%, transparent);
+  }
+
+  .folio-theme-system-icon {
+    inline-size: 14px;
+    block-size: 14px;
+    flex-shrink: 0;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-theme-item[aria-checked="true"] .folio-theme-system-icon {
+    color: currentColor;
+  }
+
+  .folio-theme-item-label {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .folio-theme-divider {
+    block-size: 1px;
+    margin: 0.25rem 0.3rem;
+    background: var(--sl-color-hairline);
+  }
+
+  .folio-theme-code-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  .folio-theme-code-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    inline-size: 100%;
+    margin: 0 !important;
+    padding: 0.38rem 0.55rem;
+    border: 0;
+    border-radius: var(--folio-radius-menu-item);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
+  }
+
+  .folio-theme-code-toggle:hover,
+  .folio-theme-code-toggle:focus-visible {
+    background: var(--folio-menu-hover-bg);
+    color: var(--sl-color-fg);
+    outline: none;
+  }
+
+  .folio-theme-code-head {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    min-inline-size: 0;
+  }
+
+  .folio-theme-code-title {
+    font-size: 0.72rem;
+    line-height: 1.2;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-theme-code-current {
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--sl-color-fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folio-theme-code-caret {
+    inline-size: 14px;
+    block-size: 14px;
+    flex-shrink: 0;
+    color: var(--sl-color-gray-3);
+    transition: transform 180ms var(--folio-ease-out);
+  }
+
+  .folio-theme-code-toggle[aria-expanded="true"] .folio-theme-code-caret {
+    transform: rotate(180deg);
+  }
+
+  .folio-theme-code-list {
+    max-block-size: 13.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-block-start: 0.1rem;
+  }
+
+  .folio-theme-code-list[hidden] {
+    display: none;
+  }
+
+  .folio-code-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .folio-code-dots > span {
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--sl-color-fg) 22%, transparent);
+  }
+</style>

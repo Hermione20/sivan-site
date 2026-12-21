@@ -1,0 +1,34 @@
+/* ==========================================================================
+   Starlight Folio — 0-JS MathML Stylesheet
+
+   Loaded conditionally on pages containing formulas when `perf.katexOutput`
+   is `"mathml"` (the default). Skips the 24 KB `katex.min.css` and 60 KaTeX
+   webfonts in favor of native browser MathML + Latin Modern Math WOFF2.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Latin Modern Math";
+  src: url("../assets/fonts/LatinModernMath/latin-modern-math.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+math {
+  font-family: "Latin Modern Math", math;
+}
+
+/* KaTeX `output: "mathml"` omits `.katex-display`; style block math directly via :has() */
+.katex-display,
+.katex:has(> math[display="block"]) {
+  display: block;
+  margin-block: 1em;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding-block: 0.25rem;
+}
+
+.katex:has(> math[display="block"]) > math {
+  margin-inline: auto;
+}

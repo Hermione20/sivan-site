@@ -1,0 +1,111 @@
+---
+/**
+ * TagDetailView — Shared tag detail page layout for root & localized `/tags/[tag]` routes.
+ */
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import PostRows from "./PostRows.astro";
+import { getFolioLabels } from "../i18n/index.js";
+import { toTransitionName } from "../lib/categories.js";
+import { getLocaleContextByCode, localizePath, normalizeBaseUrl } from "../lib/locale.js";
+import { mapDocToPostRow, type ArchiveTagDoc } from "../lib/tags.js";
+
+interface Props {
+  localeCode: string;
+  tag: string;
+  posts: ArchiveTagDoc[];
+}
+
+const { localeCode, tag, posts } = Astro.props;
+const tagsCfg = folioConfig.tags;
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = getLocaleContextByCode(localeCode, folioConfig.site);
+const lang = localeCtx.lang;
+const labels = getFolioLabels(lang);
+
+const rawBasePath = tagsCfg ? tagsCfg.basePath : "/tags";
+const tagsIndexHref = localizePath(rawBasePath, localeCtx, folioConfig.site, baseUrl).replace(
+  /\/+$/,
+  ""
+);
+const currentTransition = toTransitionName(Astro.url.pathname);
+const detailTitle = labels["folio.tags.detailTitle"].replace("{tag}", tag);
+const detailDesc = labels["folio.tags.detailDescription"]
+  .replace("{tag}", tag)
+  .replace("{count}", String(posts.length));
+const countLabel = labels["folio.categories.pagesCount"].replace("{count}", String(posts.length));
+const rowItems = posts.map(p => mapDocToPostRow(p, baseUrl, lang, folioConfig));
+---
+
+<StarlightPage
+  lang={localeCtx.lang}
+  dir={localeCtx.dir}
+  frontmatter={{
+    template: "splash",
+    title: detailTitle,
+    description: detailDesc,
+    pagefind: false,
+  }}
+>
+  <div class="folio-tag-detail not-content" data-pagefind-ignore>
+    <h1 class="folio-tag-title" transition:name={currentTransition} transition:animate="initial">
+      {detailTitle}
+    </h1>
+    <p class="folio-tag-meta">
+      <span>{countLabel}</span>
+      <span class="folio-tag-sep" aria-hidden="true">/</span>
+      <a href={tagsIndexHref}>{labels["folio.tags.allTags"]}</a>
+    </p>
+
+    <div class="folio-tag-posts">
+      <PostRows
+        posts={rowItems}
+        showCategory={Boolean(folioConfig.categories)}
+        latestLabel={labels["folio.postRows.latest"]}
+        undatedLabel={labels["folio.postRows.undated"]}
+        lang={lang}
+        morph
+        skipMorph={[currentTransition]}
+      />
+    </div>
+  </div>
+</StarlightPage>
+
+<style>
+  .folio-tag-title {
+    margin: 0 0 0.35rem !important;
+    font-size: var(--sl-text-2xl);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .folio-tag-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0 !important;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-tag-sep {
+    opacity: 0.55;
+  }
+
+  .folio-tag-meta a {
+    color: var(--sl-color-text-accent);
+    text-decoration: none !important;
+  }
+
+  .folio-tag-meta a:hover,
+  .folio-tag-meta a:focus-visible {
+    text-decoration: underline !important;
+    text-underline-offset: 0.25em;
+  }
+
+  .folio-tag-posts {
+    margin-block-start: 1rem;
+    padding-block-end: 0.625rem;
+  }
+</style>

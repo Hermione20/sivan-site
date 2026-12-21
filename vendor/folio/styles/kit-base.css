@@ -1,0 +1,77 @@
+/* ============================================================
+   kit-base.css — 全站轻量基础样式（Expressive Code 复制钮与裸 <kbd>）
+   从原 kit.css 剥离出的最小全局规则；Kit 组件、背诵手册、一页纸与
+   公式/插图样式均已按页面/组件按需拆包加载。
+   ============================================================ */
+
+/* 裸 <kbd>（.md 内联 HTML 按键） */
+.sl-markdown-content :not(pre) > kbd:not(.kit-kbd-key),
+.print-doc-body :not(pre) > kbd:not(.kit-kbd-key) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.5em;
+  min-width: 1.5em;
+  margin-inline: 0.12em;
+  padding: 0 0.5em;
+  font-family: var(--sl-font-mono);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--sl-color-fg);
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-xs, 4px);
+  box-shadow: 0 1px 0 0 var(--sl-color-gray-5);
+}
+
+/* ===== Expressive Code 原生代码块：复制钮 ===== */
+.expressive-code .copy > button {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--folio-radius-sm);
+  background: var(--sl-color-bg);
+}
+
+.expressive-code .copy > button > div {
+  border-radius: inherit;
+  background: transparent;
+  opacity: 1;
+}
+
+.expressive-code .copy > button::before {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: inherit;
+  opacity: 1;
+}
+
+.expressive-code .copy > button::after {
+  margin: 0.3125rem;
+  background-color: var(--sl-color-gray-2);
+}
+
+.expressive-code .copy > button:hover,
+.expressive-code .copy > button:focus-visible {
+  background: var(--sl-color-gray-6);
+}
+
+.expressive-code .copy > button:hover::before {
+  border-color: var(--sl-color-gray-4);
+}
+
+.expressive-code .copy > button:hover::after {
+  background-color: var(--sl-color-white);
+}
+
+/* ===== 复制反馈：对勾图标，不用 EC 的气泡 ===== */
+.expressive-code .copy .feedback {
+  display: none !important;
+}
+
+.expressive-code .copy > button:has(.feedback.show)::after,
+.expressive-code .copy:has([aria-live]:not(:empty)) > button::after {
+  background-color: var(--sl-color-green);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L20 7'/%3E%3C/svg%3E");
+}

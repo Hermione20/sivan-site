@@ -1,0 +1,347 @@
+---
+/**
+ * RelatedPosts — unified related-content 2-column bordered card grid backed by
+ * `lib/related.ts` and `lib/url-prediction.ts`.
+ *
+ * Supports two explicit contexts:
+ * - `context="doc"` (default): renders up to `limit` (default 6) static
+ *   same-locale related recommendations scored with BrushUp's hybrid formula
+ *   and deterministically height-paired into balanced 2-column rows (0 client JS).
+ * - `context="notFound"`: renders SSR fallback recommendations + subcategory grid
+ *   AND hydrates live on static `/404.html` pages via `NotFoundRelatedHydrator`
+ *   using `window.location.pathname` URL prediction and confidence-gated ink badge.
+ *
+ * Always hidden in print (`print:hidden`) and excluded from Pagefind (`data-pagefind-ignore`).
+ */
+import { getCollection } from "astro:content";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { folioT, getFolioLabels } from "../i18n/index.js";
+import {
+  findCategoryByPath,
+  getAllCategoryPaths,
+  resolveCategoryChainFromId,
+  resolveCategoryName,
+  resolveDeepestCategoryName,
+} from "../lib/categories.js";
+import {
+  getLocaleContextByCode,
+  localizePath,
+  normalizeBaseUrl,
+  resolveLocaleFromAstro,
+} from "../lib/locale.js";
+import {
+  DEFAULT_RELATED_LIMIT,
+  hashString,
+  indexRelatedDocs,
+  mulberry32,
+  pairRowsWithFixedFirst,
+  rankRelatedDocs,
+  type RelatedCandidateInput,
+  type RelatedRecommendation,
+} from "../lib/related.js";
+import {
+  buildCategoryPrefixes,
+  predict404Categories,
+  predict404Posts,
+  select404Recommendations,
+  stripBaseAndLocalePath,
+  type NotFoundCategoryGrid,
+  type NotFoundCategoryNode,
+} from "../lib/url-prediction.js";
+import Badge from "./kit/Badge.astro";
+import NotFoundRelatedHydrator from "./NotFoundRelatedHydrator.astro";
+
+interface Props {
+  context?: "doc" | "notFound";
+  limit?: number;
+  title?: string;
+  pathname?: string;
+}
+
+const relatedCfg = folioConfig.footer.relatedPosts;
+const configuredLimit = relatedCfg === false ? DEFAULT_RELATED_LIMIT : relatedCfg.limit;
+const configuredAliases = relatedCfg === false ? {} : relatedCfg.pathAliases;
+
+const {
+  context = "doc",
+  limit = configuredLimit,
+  title: titleOverride,
+  pathname: pathnameOverride,
+} = Astro.props;
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const headingText =
+  titleOverride ??
+  folioT(
+    Astro.locals,
+    context === "notFound" ? "folio.notFound.maybeLookingFor" : "folio.related.title",
+    localeCtx.lang
+  );
+const bestMatchText = folioT(Astro.locals, "folio.notFound.bestMatch", localeCtx.lang);
+const moreInCatText = folioT(Astro.locals, "folio.notFound.moreInCategory", localeCtx.lang);
+const viewAllText = folioT(Astro.locals, "folio.notFound.viewAll", localeCtx.lang);
+const totalCountTpl = folioT(Astro.locals, "folio.notFound.totalCount", localeCtx.lang);
+
+const catConfig = folioConfig.categories;
+const catBasePath = catConfig ? catConfig.basePath || "/categories" : "/categories";
+const contentPrefix = catConfig ? catConfig.contentPrefix : "";
+
+const resolveCategoryAncestors = catConfig
+  ? (docId: string) =>
+      resolveCategoryChainFromId(
+        catConfig.tree,
+        docId,
+        catConfig.contentPrefix,
+        folioConfig.site
+      ).map(node => node.path)
+  : undefined;
+
+const resolveDocCategoryName = catConfig
+  ? (docId: string, code: string) => {
+      const ctx = getLocaleContextByCode(code, folioConfig.site);
+      return resolveDeepestCategoryName(
+        catConfig.tree,
+        docId,
+        ctx.lang,
+        catConfig.contentPrefix,
+        folioConfig.site
+      );
+    }
+  : undefined;
+
+const allEntries = (await getCollection("docs")) as RelatedCandidateInput[];
+const pool = indexRelatedDocs(allEntries, {
+  site: folioConfig.site,
+  baseUrl,
+  resolveCategoryAncestors,
+  resolveCategoryName: resolveDocCategoryName,
+});
+
+let related: RelatedRecommendation[] = [];
+let ssrCatGrid: NotFoundCategoryGrid | undefined;
+let notFoundPayloadJson: string | undefined;
+
+if (context === "notFound") {
+  const localeCodes = Array.from(
+    new Set([folioConfig.site.defaultLocale, ...Object.keys(folioConfig.site.locales ?? {})])
+  );
+  const allCatPaths = catConfig ? getAllCategoryPaths(catConfig.tree) : [];
+  const prefixes = buildCategoryPrefixes(allCatPaths, {
+    contentPrefix,
+    categoriesBasePath: catBasePath,
+    pathAliases: configuredAliases,
+  });
+
+  const catsByLocale: Record<string, Record<string, NotFoundCategoryNode>> = {};
+  if (catConfig && allCatPaths.length > 0) {
+    for (const code of localeCodes) {
+      const ctx = getLocaleContextByCode(code, folioConfig.site);
+      const localeDocs = pool.filter(doc => doc.localeCode === ctx.code);
+      const countByPath: Record<string, number> = {};
+      for (const doc of localeDocs) {
+        for (const anc of doc.categoryAncestors) {
+          countByPath[anc] = (countByPath[anc] ?? 0) + 1;
+        }
+      }
+
+      const localeCats: Record<string, NotFoundCategoryNode> = {};
+      for (const catPath of allCatPaths) {
+        const depth = catPath.split("/").length;
+        const children = allCatPaths
+          .filter(p => p.startsWith(`${catPath}/`) && p.split("/").length === depth + 1)
+          .map(p => {
+            const node = findCategoryByPath(catConfig.tree, p);
+            return {
+              path: p,
+              name: node ? resolveCategoryName(node.node, ctx.lang) : (p.split("/").pop() ?? p),
+              n: countByPath[p] ?? 0,
+            };
+          })
+          .filter(child => child.n > 0);
+        if (!children.length) continue;
+
+        const selfNode = findCategoryByPath(catConfig.tree, catPath);
+        localeCats[catPath] = {
+          name: selfNode ? resolveCategoryName(selfNode.node, ctx.lang) : catPath,
+          n: countByPath[catPath] ?? children.reduce((sum, ch) => sum + ch.n, 0),
+          children,
+        };
+      }
+      catsByLocale[ctx.code] = localeCats;
+    }
+  }
+
+  const rawPathname = pathnameOverride ?? Astro.url.pathname;
+  const { localePath } = stripBaseAndLocalePath(rawPathname, folioConfig.site, baseUrl);
+  const sameLocale = pool.filter(doc => doc.localeCode === localeCtx.code);
+  const prediction = predict404Posts(localePath, prefixes, sameLocale, {
+    contentPrefix,
+    categoriesBasePath: catBasePath,
+  });
+  ssrCatGrid = predict404Categories(prediction.norm, catsByLocale[localeCtx.code] ?? {});
+  related = select404Recommendations(
+    prediction,
+    limit,
+    mulberry32(hashString(`${localeCtx.code}:${localePath}`))
+  );
+
+  const labelsByLocale = Object.fromEntries(
+    localeCodes.map(code => {
+      const ctx = getLocaleContextByCode(code, folioConfig.site);
+      const dict = getFolioLabels(ctx.lang);
+      return [
+        ctx.code,
+        {
+          heading: titleOverride ?? dict["folio.notFound.maybeLookingFor"],
+          bestMatch: dict["folio.notFound.bestMatch"],
+          moreInCategory: dict["folio.notFound.moreInCategory"],
+          viewAll: dict["folio.notFound.viewAll"],
+          totalCount: dict["folio.notFound.totalCount"],
+        },
+      ];
+    })
+  );
+
+  const compactPool = pool.map(doc => ({
+    ...doc,
+    description: doc.description ? doc.description.slice(0, 120) : undefined,
+  }));
+
+  notFoundPayloadJson = JSON.stringify({
+    site: folioConfig.site,
+    baseUrl,
+    limit,
+    contentPrefix,
+    categoriesBasePath: catBasePath,
+    prefixes,
+    catsByLocale,
+    labelsByLocale,
+    pool: compactPool,
+  });
+} else {
+  const route = Astro.locals.starlightRoute as {
+    entry?: {
+      id: string;
+      data: RelatedCandidateInput["data"];
+    };
+  };
+  const current = route?.entry;
+  if (current && current.data?.template !== "splash") {
+    const ancestors = resolveCategoryAncestors ? resolveCategoryAncestors(current.id) : [];
+    const ranked = rankRelatedDocs(
+      pool,
+      {
+        kind: "doc",
+        id: current.id,
+        tags: current.data.tags,
+        localeCode: localeCtx.code,
+        categoryPath: ancestors[ancestors.length - 1] ?? "",
+        categoryAncestors: ancestors,
+      },
+      { site: folioConfig.site, baseUrl, limit }
+    );
+    if (ranked.length > 0) {
+      const [first, ...rest] = ranked;
+      related = pairRowsWithFixedFirst(
+        first,
+        rest,
+        item => ({ title: item.title, desc: item.description }),
+        mulberry32(hashString(current.id))
+      );
+    }
+  }
+}
+---
+
+{
+  (related.length > 0 || context === "notFound") && (
+    <section
+      class="folio-related not-content print:hidden"
+      data-pagefind-ignore
+      data-folio-related-section
+      data-folio-related-context={context}
+      aria-labelledby="folio-related-title"
+      hidden={related.length === 0 && !ssrCatGrid}
+    >
+      {context === "notFound" && (
+        <div class="folio-404-cats" data-folio-404-cats hidden={!ssrCatGrid}>
+          {ssrCatGrid && (
+            <>
+              <p class="folio-404-cats__title">{moreInCatText}</p>
+              <div class="folio-404-cats__grid-card">
+                <ul
+                  class="folio-404-cats__grid"
+                  data-cols={String(ssrCatGrid.cols)}
+                  data-count={String(ssrCatGrid.totalCount)}
+                >
+                  {ssrCatGrid.items.map(child => (
+                    <li class="folio-404-cats__cell">
+                      <a
+                        class:list={[
+                          "folio-404-cats__link",
+                          child.path === ssrCatGrid.focusedPath && "folio-404-cats__link--focus",
+                        ]}
+                        href={localizePath(
+                          `${catBasePath}/${child.path}`,
+                          localeCtx,
+                          folioConfig.site,
+                          baseUrl
+                        )}
+                      >
+                        <span class="folio-404-cats__name">{child.name}</span>
+                        <span class="folio-404-cats__n">{child.n}</span>
+                      </a>
+                    </li>
+                  ))}
+                  {ssrCatGrid.hasMore && (
+                    <li class="folio-404-cats__cell">
+                      <a
+                        class="folio-404-cats__link"
+                        href={localizePath(
+                          `${catBasePath}/${ssrCatGrid.categoryPath}`,
+                          localeCtx,
+                          folioConfig.site,
+                          baseUrl
+                        )}
+                      >
+                        <span class="folio-404-cats__name">{viewAllText}</span>
+                        <span class="folio-404-cats__n">
+                          {totalCountTpl.replace("{count}", String(ssrCatGrid.node.n))}
+                        </span>
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <h2 id="folio-related-title" class="folio-related__title" data-folio-related-title>
+        {headingText}
+      </h2>
+      <div class="folio-related__card">
+        <ul class="folio-related__list" data-folio-related-list>
+          {related.map(item => (
+            <li class="folio-related__item">
+              <a class="folio-related__link" href={item.href}>
+                {item.categoryName && <span class="folio-related__cat">{item.categoryName}</span>}
+                <span class="folio-related__name">
+                  {item.isBestMatch && <Badge text={bestMatchText} size="small" variant="ink" />}
+                  {item.title}
+                </span>
+                {item.description && <span class="folio-related__desc">{item.description}</span>}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {context === "notFound" && notFoundPayloadJson && (
+        <NotFoundRelatedHydrator payloadJson={notFoundPayloadJson} />
+      )}
+    </section>
+  )
+}

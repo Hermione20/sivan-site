@@ -1,0 +1,136 @@
+/* Starlight Folio Fonts — Unicode-isolated Latin @font-face definitions + composed body/mono stacks.
+ *
+ * Codepoint isolation:
+ *   All Latin choices (`Folio Latin Serif`, `Folio Latin Sans`, `Folio Maple Mono`)
+ *   are restricted to Latin codepoints (excluding CJK punctuation U+2000-206F).
+ *   Attribute mappings (`:root[data-folio-font-cjk=...]`, `:root[data-folio-font-latin=...]`)
+ *   are emitted from a single source of truth via `virtual:starlight-theme-folio/fonts.css`.
+ *
+ * License: Maple Mono NL is licensed under SIL OFL 1.1 (assets/fonts/MapleMonoNormalNL/LICENSE.txt).
+ */
+
+/* --- Latin Serif (Unicode-isolated local system faces) --- */
+@font-face {
+  font-family: "Folio Latin Serif";
+  src:
+    local("Georgia"), local("Times New Roman"), local("Times"), local("Liberation Serif"),
+    local("Noto Serif"), local("DejaVu Serif");
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Serif";
+  src:
+    local("Georgia Bold"), local("Times New Roman Bold"), local("Times Bold"),
+    local("Liberation Serif Bold"), local("Noto Serif Bold"), local("DejaVu Serif Bold");
+  font-weight: 700;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Serif";
+  src:
+    local("Georgia Italic"), local("Times New Roman Italic"), local("Times Italic"),
+    local("Liberation Serif Italic"), local("Noto Serif Italic"), local("DejaVu Serif Italic");
+  font-weight: 400;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Serif";
+  src:
+    local("Georgia Bold Italic"), local("Times New Roman Bold Italic"), local("Times Bold Italic"),
+    local("Liberation Serif Bold Italic"), local("Noto Serif Bold Italic"),
+    local("DejaVu Serif Bold Italic");
+  font-weight: 700;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+/* --- Latin Sans (Unicode-isolated local system faces) --- */
+@font-face {
+  font-family: "Folio Latin Sans";
+  src:
+    local("Inter"), local("Helvetica Neue"), local("Segoe UI"), local("Arial"), local("Helvetica"),
+    local("Noto Sans"), local("Liberation Sans"), local("DejaVu Sans");
+  font-weight: 400;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Sans";
+  src:
+    local("Inter Bold"), local("Helvetica Neue Bold"), local("Segoe UI Bold"), local("Arial Bold"),
+    local("Helvetica Bold"), local("Noto Sans Bold"), local("Liberation Sans Bold"),
+    local("DejaVu Sans Bold");
+  font-weight: 700;
+  font-style: normal;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Sans";
+  src:
+    local("Inter Italic"), local("Helvetica Neue Italic"), local("Segoe UI Italic"),
+    local("Arial Italic"), local("Helvetica Oblique"), local("Noto Sans Italic"),
+    local("Liberation Sans Italic"), local("DejaVu Sans Oblique");
+  font-weight: 400;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Latin Sans";
+  src:
+    local("Inter Bold Italic"), local("Helvetica Neue Bold Italic"), local("Segoe UI Bold Italic"),
+    local("Arial Bold Italic"), local("Helvetica Bold Oblique"), local("Noto Sans Bold Italic"),
+    local("Liberation Sans Bold Italic"), local("DejaVu Sans Bold Oblique");
+  font-weight: 700;
+  font-style: italic;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+/* --- Bundled Maple Mono Latin WOFF2 (strictly Latin codepoints; CJK punctuation stays in CJK stack) --- */
+@font-face {
+  font-family: "Folio Maple Mono";
+  src: url("../assets/fonts/MapleMonoNormalNL/MapleMonoNormalNL-Regular.ttf.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+@font-face {
+  font-family: "Folio Maple Mono";
+  src: url("../assets/fonts/MapleMonoNormalNL/MapleMonoNormalNL-Bold.ttf.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0100-024F, U+02B0-02FF, U+1E00-1EFF, U+20AC, U+2122, U+2190-21FF;
+}
+
+:root {
+  --folio-font-mono:
+    "Folio Maple Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC",
+    "Microsoft YaHei", "Noto Sans Mono CJK SC", monospace;
+
+  /* Body text composes Unicode-isolated Latin first, falling back to CJK and system emoji. */
+  --sl-font:
+    var(--folio-font-latin), var(--folio-font-cjk), "Apple Color Emoji", "Segoe UI Emoji",
+    "Noto Color Emoji";
+
+  /* Code blocks and <kbd> always use monospace regardless of Latin selection */
+  --sl-font-mono: var(--folio-font-mono);
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--folio-font-mono);
+}

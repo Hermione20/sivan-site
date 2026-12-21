@@ -1,0 +1,591 @@
+---
+/**
+ * Head — Starlight Head override for Starlight Folio.
+ *
+ * Responsibilities:
+ * - Mount `<ClientRouter />` for Astro View Transitions.
+ * - Emit `<meta charset="utf-8">` first (within the initial 1024-byte browser prescan).
+ * - Run the synchronous pre-paint bootstrap script for Folio's 4 themes + `system`,
+ *   CJK/Latin font selection, layout/width/header/typography reader preferences,
+ *   optional answers initial visibility, content-visibility opt-out, and optional
+ *   explicit-choice language preference redirect (`folio-lang`).
+ * - Preload the bundled Maple Mono Regular Latin WOFF2 face.
+ * - Conditionally load KaTeX CSS only on pages containing math.
+ * - Emit full SEO & GEO metadata: deduplicated title, structured OG/Twitter image tags,
+ *   Schema.org JSON-LD (Organization + WebSite/SearchAction + Blog on home;
+ *   BlogPosting + BreadcrumbList on docs), optional Chinese social sharing tags,
+ *   keywords & site verification, RSS autodiscovery, `unlisted` noindex,
+ *   `ai-content-policy`, and RFC 8288 `<link rel="alternate" type="text/markdown">`.
+ * - Remove Starlight's built-in `StarlightThemeProvider` inline script so it never
+ *   overwrites Folio's `gray` / `green` / `cream` themes.
+ */
+import { ClientRouter } from "astro:transitions";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import "virtual:starlight-theme-folio/fonts.css";
+import katexCssUrl from "katex/dist/katex.min.css?url";
+import mathmlCssUrl from "../styles/mathml.css?url";
+import mindmapCssUrl from "../styles/mindmap.css?url";
+import mapleRegularUrl from "../assets/fonts/MapleMonoNormalNL/MapleMonoNormalNL-Regular.ttf.woff2?url";
+import { folioT } from "../i18n/index.js";
+import { isBodyRestricted } from "../lib/ai-prompts.js";
+import { resolveCategoryChainFromId, resolveCategoryName } from "../lib/categories.js";
+import { FOLIO_CODE_THEME_IDS } from "../lib/code-themes.js";
+import {
+  getNonRootLocaleCodes,
+  localizePath,
+  normalizeBaseUrl,
+  resolveLocaleFromAstro,
+} from "../lib/locale.js";
+import { needsKatexStylesheet, needsMindmapStylesheet } from "../lib/needs-katex.js";
+
+type HeadEntry = {
+  tag: string;
+  attrs?: Record<string, unknown>;
+  content?: string;
+};
+
+const route = Astro.locals.starlightRoute as {
+  head: HeadEntry[];
+  lang?: string;
+  locale?: string;
+  entry?: {
+    id: string;
+    filePath?: string;
+    body?: string;
+    rendered?: { html?: string };
+    data: {
+      title?: string;
+      description?: string;
+      template?: string;
+      ogImage?: string | { src: string };
+      pubDatetime?: Date;
+      modDatetime?: Date | null;
+      lastUpdated?: Date | boolean;
+      author?: string;
+      copyable?: boolean;
+      printable?: boolean;
+      watermark?: boolean;
+      draft?: boolean;
+      unlisted?: boolean;
+      contentPassword?: string;
+    };
+  };
+};
+
+const { head, entry } = route;
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const lang = localeCtx.lang;
+const locale = localeCtx.prefix;
+const allowedLocalePrefixes = getNonRootLocaleCodes(folioConfig.site);
+const site = Astro.site ?? new URL(Astro.url.origin);
+const siteRootUrl = new URL("/", site).href;
+
+const data = entry?.data;
+const entryRaw = [entry?.rendered?.html ?? "", entry?.body ?? ""].join("\n");
+
+const needsKatex = needsKatexStylesheet(entryRaw, entry?.body, entry?.filePath);
+const needsMindmap = needsMindmapStylesheet(entryRaw);
+const mathCssHref = folioConfig.perf.katexOutput === "mathml" ? mathmlCssUrl : katexCssUrl;
+const watermarkJson = folioConfig.watermark ? JSON.stringify(folioConfig.watermark) : "";
+const pageWatermarkDisabled = data?.watermark === false;
+const mindmapWorkbenchEnabled = Boolean(folioConfig.mindmap);
+const mindmapWorkbenchHref = folioConfig.mindmap
+  ? localizePath(folioConfig.mindmap.basePath || "/mindmap", localeCtx, folioConfig.site, baseUrl)
+  : "";
+
+const localizedSiteTitle =
+  (locale && folioConfig.site.titleByLocale[locale]) ||
+  folioConfig.site.titleByLocale[lang] ||
+  folioConfig.site.titleByLocale.root ||
+  folioConfig.site.title ||
+  "Starlight Folio";
+const siteDescription = folioConfig.site.description || localizedSiteTitle;
+
+const pathname = Astro.url.pathname.replace(/\/+$/, "");
+const localePrefix = locale ? `/${locale}` : "";
+const isHomePage = pathname === "" || (Boolean(localePrefix) && pathname === localePrefix);
+const isDoc = entry !== undefined && data?.template !== "splash" && !isHomePage;
+const isProtected = Boolean(data?.contentPassword && data.contentPassword.trim());
+const isRestricted = Boolean(isDoc && isBodyRestricted(data));
+const canonicalHref = new URL(Astro.url.pathname, site).href;
+
+const pageTitle = data?.title ?? localizedSiteTitle;
+const pageDescription = data?.description ?? siteDescription;
+
+// Title deduplication: avoid "Site | Site" when page title matches site title
+const seo = folioConfig.seo;
+const geo = folioConfig.geo;
+let dedupTitle: string | undefined;
+if (seo.dedupTitle && pageTitle === localizedSiteTitle) {
+  dedupTitle = isHomePage && seo.homeTitle ? seo.homeTitle : localizedSiteTitle;
+}
+
+const resolveImagePath = (v?: string | { src: string }): string | undefined =>
+  typeof v === "string" ? v : v?.src;
+
+const explicitOg = resolveImagePath(data?.ogImage);
+const generatedOg =
+  !explicitOg && folioConfig.build.og && entry?.id
+    ? `/og/${encodeURI(entry.id.replace(/\/index$/, ""))}.jpg`
+    : undefined;
+const fallbackOg = seo.defaultOgImage;
+const ogPath = explicitOg ?? generatedOg ?? fallbackOg;
+const ogUrlObj = ogPath ? new URL(ogPath, site) : undefined;
+const ogUrl = ogUrlObj?.href;
+
+const OG_MIME: Record<string, string> = {
+  webp: "image/webp",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+};
+const ogBasename = ogUrlObj?.pathname.split("/").pop() ?? "";
+const ogImageType = OG_MIME[ogBasename.split(".").pop()?.toLowerCase() ?? ""];
+
+// Build category breadcrumb chain for JSON-LD BreadcrumbList on doc pages
+const breadcrumbItems = (() => {
+  if (!isDoc || !folioConfig.categories || !entry?.id) return undefined;
+  const chain = resolveCategoryChainFromId(
+    folioConfig.categories.tree,
+    entry.id,
+    folioConfig.categories.contentPrefix,
+    folioConfig.site
+  );
+  if (chain.length === 0) return undefined;
+  const basePath = folioConfig.categories.basePath || "/categories";
+  const homeUrl = new URL(localePrefix ? `${localePrefix}/` : "/", site).href;
+  const crumbs: { name: string; href: string }[] = [
+    { name: folioT(Astro.locals, "folio.geo.homeBreadcrumb"), href: homeUrl },
+  ];
+  for (const item of chain) {
+    crumbs.push({
+      name: resolveCategoryName(item.node, lang),
+      href: new URL(`${localePrefix}${basePath}/${item.path}/`, site).href,
+    });
+  }
+  crumbs.push({ name: pageTitle, href: canonicalHref });
+  return crumbs;
+})();
+
+// Schema.org JSON-LD
+const structuredData = (() => {
+  if (!seo.jsonLd) return undefined;
+  const cfg = seo.jsonLd;
+  const orgName = cfg.organizationName ?? localizedSiteTitle;
+  const authorName = data?.author ?? cfg.authorName ?? geo.author.name ?? orgName;
+  const authorUrl = cfg.authorUrl ?? geo.author.url ?? siteRootUrl;
+  const logoUrl = cfg.logo ? new URL(cfg.logo, site).href : ogUrl;
+  const sameAs = cfg.sameAs?.length
+    ? cfg.sameAs
+    : [geo.author.url, geo.author.github].filter((v): v is string => Boolean(v));
+
+  if (isHomePage) {
+    const searchBase = `${localePrefix}/search`;
+    return {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": `${siteRootUrl}#organization`,
+          name: orgName,
+          ...(cfg.alternateNames?.length ? { alternateName: cfg.alternateNames } : {}),
+          url: siteRootUrl,
+          ...(logoUrl ? { logo: logoUrl } : {}),
+          description: siteDescription,
+          inLanguage: lang,
+          ...(cfg.contactEmail || geo.author.email
+            ? {
+                contactPoint: [
+                  {
+                    "@type": "ContactPoint",
+                    contactType: "customer support",
+                    email: cfg.contactEmail ?? geo.author.email,
+                    availableLanguage: [lang],
+                  },
+                ],
+              }
+            : {}),
+          ...(cfg.addressCountry
+            ? { address: { "@type": "PostalAddress", addressCountry: cfg.addressCountry } }
+            : {}),
+          ...(sameAs.length ? { sameAs } : {}),
+        },
+        {
+          "@type": "WebSite",
+          "@id": `${siteRootUrl}#website`,
+          name: localizedSiteTitle,
+          url: siteRootUrl,
+          description: siteDescription,
+          inLanguage: lang,
+          publisher: { "@id": `${siteRootUrl}#organization` },
+          ...(folioConfig.search === "page"
+            ? {
+                potentialAction: {
+                  "@type": "SearchAction",
+                  target: {
+                    "@type": "EntryPoint",
+                    urlTemplate: `${new URL(searchBase, site).href}?q={search_term_string}`,
+                  },
+                  "query-input": "required name=search_term_string",
+                },
+              }
+            : {}),
+        },
+        {
+          "@type": "Blog",
+          "@id": `${siteRootUrl}#blog`,
+          name: localizedSiteTitle,
+          url: canonicalHref,
+          description: pageDescription,
+          inLanguage: lang,
+          isPartOf: { "@id": `${siteRootUrl}#website` },
+        },
+      ],
+    };
+  }
+
+  if (isDoc) {
+    const published =
+      data?.pubDatetime ?? (data?.lastUpdated instanceof Date ? data.lastUpdated : undefined);
+    const modified = data?.modDatetime ?? undefined;
+    const images = [ogUrl, fallbackOg ? new URL(fallbackOg, site).href : undefined].filter(
+      (v, i, arr): v is string => Boolean(v) && arr.indexOf(v) === i
+    );
+    return {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      headline: pageTitle,
+      description: pageDescription,
+      ...(images.length ? { image: images } : {}),
+      ...(published ? { datePublished: published.toISOString() } : {}),
+      ...(modified ? { dateModified: modified.toISOString() } : {}),
+      mainEntityOfPage: { "@type": "WebPage", "@id": canonicalHref },
+      author: [{ "@type": "Person", name: authorName, url: authorUrl }],
+      publisher: { "@id": `${siteRootUrl}#organization` },
+      inLanguage: lang,
+      ...(breadcrumbItems && breadcrumbItems.length > 2
+        ? {
+            breadcrumb: {
+              "@type": "BreadcrumbList",
+              itemListElement: breadcrumbItems.map((item, i) => ({
+                "@type": "ListItem",
+                position: i + 1,
+                name: item.name,
+                item: item.href,
+              })),
+            },
+          }
+        : {}),
+    };
+  }
+
+  return undefined;
+})();
+
+const restrictedPolicyMeta =
+  geo.restrictedPolicy?.replace(/\s+/g, " ").trim() ||
+  folioT(Astro.locals, "folio.geo.restrictedPolicy");
+const rawAlternateHref =
+  geo.rawMarkdown && isDoc && !data?.draft && !isProtected && entry?.id
+    ? new URL(`/raw/${entry.id}.md`, site).href
+    : undefined;
+
+const defaultCjk = folioConfig.fonts.default.cjk;
+const defaultLatin = folioConfig.fonts.default.latin;
+const validCjkIds = folioConfig.fonts.cjk.map(f => f.id);
+const validLatinIds = folioConfig.fonts.latin.map(f => f.id);
+const fontStylesheets = Object.fromEntries(
+  [...folioConfig.fonts.cjk, ...folioConfig.fonts.latin]
+    .filter(f => Boolean(f.stylesheet))
+    .map(f => [f.id, f.stylesheet as string])
+);
+const allowedSchemes = JSON.stringify(folioConfig.accents);
+const enableAnswers = folioConfig.answers;
+const enableCv = folioConfig.perf.contentVisibility;
+const enableLangPref = folioConfig.langPref;
+
+const bootstrapScript = `(() => {
+  const root = document.documentElement;
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const setAttr = (k, v) => { if (v) root.setAttribute(k, v); else root.removeAttribute(k); };
+  const rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+  const vw = window.innerWidth;
+  const kind = vw >= 72 * rem ? 'desktop' : vw >= 50 * rem ? 'tablet' : 'mobile';
+
+  const allowed = ${allowedSchemes};
+  const fallbackLight = allowed.includes('gray') ? 'gray' : (allowed.find((a) => a !== 'dark') || allowed[0] || 'gray');
+  const fallbackDark = allowed.includes('dark') ? 'dark' : fallbackLight;
+  let choice = get('folio-theme') || 'system';
+  if (choice === 'light') choice = 'cream';
+  if (choice !== 'system' && !allowed.includes(choice)) choice = 'system';
+  let resolved = choice;
+  if (choice === 'system') {
+    const dark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    resolved = dark ? fallbackDark : fallbackLight;
+  }
+  const themeColors = { gray: '#edf0f2', green: '#ebf2e9', cream: '#f3f1ec', dark: '#1d1c18' };
+  root.setAttribute('data-theme', resolved);
+  root.setAttribute('data-mode', resolved === 'dark' ? 'dark' : 'light');
+  const validCodeThemes = ${JSON.stringify(FOLIO_CODE_THEME_IDS)};
+  const savedCodeTheme = get('folio-code-theme');
+  setAttr('data-folio-code-theme', savedCodeTheme && savedCodeTheme !== 'folio' && validCodeThemes.includes(savedCodeTheme) ? savedCodeTheme : '');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && themeColors[resolved]) meta.setAttribute('content', themeColors[resolved]);
+
+  const defaultCjk = ${JSON.stringify(defaultCjk)};
+  const defaultLatin = ${JSON.stringify(defaultLatin)};
+  const validCjk = ${JSON.stringify(validCjkIds)};
+  const validLatin = ${JSON.stringify(validLatinIds)};
+  const fontCssMap = ${JSON.stringify(fontStylesheets)};
+  const rawCjk = get('folio-font-cjk');
+  const rawLatin = get('folio-font-latin');
+  const activeCjk = rawCjk && validCjk.includes(rawCjk) ? rawCjk : defaultCjk;
+  const activeLatin = rawLatin && validLatin.includes(rawLatin) ? rawLatin : defaultLatin;
+  root.setAttribute('data-folio-default-cjk', defaultCjk);
+  root.setAttribute('data-folio-default-latin', defaultLatin);
+  root.setAttribute('data-folio-valid-cjk', validCjk.join(','));
+  root.setAttribute('data-folio-valid-latin', validLatin.join(','));
+  root.setAttribute('data-folio-font-cjk', activeCjk);
+  root.setAttribute('data-folio-font-latin', activeLatin);
+  const injectFontCss = (id) => {
+    const href = fontCssMap[id];
+    if (!href || document.head.querySelector('link[data-folio-font-css="' + id + '"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.crossOrigin = 'anonymous';
+    link.media = 'print';
+    link.dataset.folioFontCss = id;
+    link.onload = () => { link.media = 'all'; link.dataset.folioFontLoaded = '1'; };
+    link.onerror = () => { link.dataset.folioFontLoaded = '0'; };
+    document.head.appendChild(link);
+  };
+  injectFontCss(activeCjk);
+  injectFontCss(activeLatin);
+
+  if (${JSON.stringify(!enableCv)}) {
+    root.setAttribute('data-folio-cv', 'off');
+  }
+
+  root.setAttribute('data-folio-base', ${JSON.stringify(baseUrl || "/")});
+  setAttr('data-folio-watermark', ${JSON.stringify(watermarkJson)});
+  setAttr('data-folio-page-watermark', ${JSON.stringify(pageWatermarkDisabled ? "0" : "")});
+  root.setAttribute('data-folio-mindmap-workbench', ${JSON.stringify(mindmapWorkbenchEnabled ? "1" : "0")});
+  setAttr('data-folio-mindmap-path', ${JSON.stringify(mindmapWorkbenchHref)});
+
+  let layout = get('folio-reader-layout');
+  if (!['all', 'no-toc', 'no-nav', 'clean'].includes(layout)) layout = 'all';
+  const header = get('folio-reader-header') || 'show-all';
+  const width = get('folio-reader-width') || 'default';
+
+  const controlVisible = layout !== 'all' && kind !== 'mobile' && (kind === 'desktop' || layout === 'clean');
+  const usable = controlVisible ? width : 'default';
+  const reclaim = usable !== 'default';
+
+  let columns = '', ghost = '';
+  if (kind === 'desktop') {
+    if (layout === 'all') columns = 'left right';
+    else if (layout === 'no-toc') { columns = 'left'; if (!reclaim) ghost = 'right'; }
+    else if (layout === 'no-nav') { columns = 'right'; if (!reclaim) ghost = 'left'; }
+    else if (!reclaim) ghost = 'left right';
+  } else if (kind === 'tablet') {
+    if (layout === 'no-nav') columns = 'right';
+    else if (layout === 'clean') { if (!reclaim) ghost = 'left'; }
+    else columns = 'left';
+  }
+
+  const sidebar = 20 * rem;
+  const toc = (kind === 'tablet' ? 15 : 17.5) * rem;
+  const gap = 2 * rem;
+  const client = root.clientWidth || vw;
+  const native = Math.min(client - sidebar - (kind === 'tablet' ? 0 : toc) - gap, 73.5 * rem);
+  const full = Math.max(native, client - (columns.includes('left') ? sidebar : 0) - (columns.includes('right') ? toc : 0));
+  const wide = native + (full - native) / 2;
+
+  setAttr('data-folio-layout', layout === 'all' ? '' : layout);
+  setAttr('data-folio-header', ['hide-title', 'hide-cover', 'hide-both'].includes(header) ? header : '');
+  const tableMode = get('folio-table-mode');
+  setAttr('data-folio-table', tableMode === 'full' || tableMode === 'scroll' ? tableMode : '');
+  setAttr('data-folio-width', usable === 'default' ? '' : usable);
+  setAttr('data-folio-columns', columns);
+  setAttr('data-folio-ghost', ghost);
+  setAttr('data-folio-drawer', root.hasAttribute('data-has-sidebar') && kind !== 'mobile' && !columns.includes('left') ? 'yes' : '');
+  setAttr('data-folio-width-control', controlVisible ? 'show' : '');
+  root.style.setProperty('--folio-w-wide', Math.round(wide) + 'px');
+  root.style.setProperty('--folio-w-full', Math.round(full) + 'px');
+
+  const fontPresets = ['8pt', '9pt', '10pt', '11pt', '12pt', '13pt', '14pt', '16pt', '18pt', '20pt'];
+  const gapPresets = ['0.25em', '0.35em', '0.45em', '0.65em', '0.85em', '1.3em', '1.4em', '1.75em', '2.1em', '2.5em'];
+  const cl = (raw, len, fb) => { const n = parseInt(raw ?? '', 10); return Number.isNaN(n) ? fb : Math.max(0, Math.min(len - 1, n)); };
+  const fi = cl(get('folio-reader-font'), fontPresets.length, 4);
+  const gi = cl(get('folio-reader-gap'), gapPresets.length, 5);
+  root.style.setProperty('--folio-doc-font-size', fontPresets[fi]);
+  root.style.setProperty('--folio-doc-block-gap', gapPresets[gi]);
+
+  if (${JSON.stringify(enableAnswers)}) {
+    const answersMode = get('folio-answers-default');
+    if (answersMode === 'hidden' || answersMode === 'end') root.classList.add('answers-hidden');
+  }
+
+  if (${JSON.stringify(enableLangPref)}) {
+    const allowedLocales = ${JSON.stringify(allowedLocalePrefixes)};
+    const basePrefix = ${JSON.stringify(baseUrl)};
+    const savedPrefix = get('folio-lang');
+    const clean = savedPrefix ? savedPrefix.replace(/^\\/+|\\/+$/g, '') : '';
+    const atRoot = location.pathname === (basePrefix || '/') || location.pathname === basePrefix + '/' || location.pathname === basePrefix + '/index.html';
+    if (clean && allowedLocales.includes(clean) && atRoot) {
+      location.replace(basePrefix + '/' + clean + '/' + location.search + location.hash);
+    }
+  }
+})();`;
+
+const extras: HeadEntry[] = [
+  { tag: "meta", attrs: { name: "theme-color", content: "#edf0f2" } },
+  { tag: "script", content: bootstrapScript },
+  ...(dedupTitle ? [{ tag: "title", content: dedupTitle }] : []),
+  ...(seo.noindexUnlisted && data?.unlisted
+    ? [{ tag: "meta", attrs: { name: "robots", content: "noindex, nofollow" } }]
+    : []),
+  ...(seo.keywords ? [{ tag: "meta", attrs: { name: "keywords", content: seo.keywords } }] : []),
+  {
+    tag: "link",
+    attrs: {
+      rel: "preload",
+      as: "font",
+      type: "font/woff2",
+      href: mapleRegularUrl,
+      crossorigin: "",
+    },
+  },
+  ...(needsKatex ? [{ tag: "link", attrs: { rel: "stylesheet", href: mathCssHref } }] : []),
+  ...(needsMindmap ? [{ tag: "link", attrs: { rel: "stylesheet", href: mindmapCssUrl } }] : []),
+  ...(seo.ogMeta && ogUrl
+    ? [
+        { tag: "meta", attrs: { property: "og:image", content: ogUrl } },
+        ...(ogImageType
+          ? [{ tag: "meta", attrs: { property: "og:image:type", content: ogImageType } }]
+          : []),
+        { tag: "meta", attrs: { property: "og:image:alt", content: pageTitle } },
+        ...(ogUrlObj?.protocol === "https:"
+          ? [{ tag: "meta", attrs: { property: "og:image:secure_url", content: ogUrl } }]
+          : []),
+        { tag: "meta", attrs: { name: "twitter:image", content: ogUrl } },
+        { tag: "meta", attrs: { name: "twitter:image:alt", content: pageTitle } },
+      ]
+    : []),
+  ...(data?.pubDatetime
+    ? [
+        {
+          tag: "meta",
+          attrs: { property: "article:published_time", content: data.pubDatetime.toISOString() },
+        },
+      ]
+    : []),
+  ...(data?.modDatetime
+    ? [
+        {
+          tag: "meta",
+          attrs: { property: "article:modified_time", content: data.modDatetime.toISOString() },
+        },
+      ]
+    : []),
+  ...(seo.chinaSocialMeta
+    ? [
+        { tag: "meta", attrs: { itemprop: "name", content: pageTitle } },
+        { tag: "meta", attrs: { itemprop: "description", content: pageDescription } },
+        ...(ogUrl ? [{ tag: "meta", attrs: { itemprop: "image", content: ogUrl } }] : []),
+        { tag: "meta", attrs: { name: "qq:title", content: pageTitle } },
+        { tag: "meta", attrs: { name: "qq:description", content: pageDescription } },
+        ...(ogUrl ? [{ tag: "meta", attrs: { name: "qq:image", content: ogUrl } }] : []),
+        { tag: "meta", attrs: { property: "weibo:title", content: pageTitle } },
+        { tag: "meta", attrs: { property: "weibo:description", content: pageDescription } },
+        ...(ogUrl ? [{ tag: "meta", attrs: { property: "weibo:image", content: ogUrl } }] : []),
+        { tag: "meta", attrs: { property: "bdapp:title", content: pageTitle } },
+        { tag: "meta", attrs: { property: "bdapp:description", content: pageDescription } },
+        ...(ogUrl ? [{ tag: "meta", attrs: { property: "bdapp:image", content: ogUrl } }] : []),
+      ]
+    : []),
+  ...(seo.rss
+    ? [
+        {
+          tag: "link",
+          attrs: {
+            rel: "alternate",
+            type: "application/rss+xml",
+            title: seo.rss.title ?? localizedSiteTitle,
+            href: new URL("/rss.xml", site).href,
+          },
+        },
+      ]
+    : []),
+  ...(isRestricted
+    ? [
+        {
+          tag: "meta",
+          attrs: { name: "ai-content-policy", content: `restricted: ${restrictedPolicyMeta}` },
+        },
+      ]
+    : []),
+  ...(rawAlternateHref
+    ? [
+        {
+          tag: "link",
+          attrs: { rel: "alternate", type: "text/markdown", href: rawAlternateHref },
+        },
+      ]
+    : []),
+  ...(structuredData
+    ? [
+        {
+          tag: "script",
+          attrs: { type: "application/ld+json" },
+          content: JSON.stringify(structuredData),
+        },
+      ]
+    : []),
+  ...(seo.verification.google
+    ? [
+        {
+          tag: "meta",
+          attrs: { name: "google-site-verification", content: seo.verification.google },
+        },
+      ]
+    : []),
+  ...(seo.verification.baidu && isHomePage
+    ? [{ tag: "meta", attrs: { name: "baidu-site-verification", content: seo.verification.baidu } }]
+    : []),
+  ...(seo.verification.bing
+    ? [{ tag: "meta", attrs: { name: "msvalidate.01", content: seo.verification.bing } }]
+    : []),
+  ...(seo.verification.yandex
+    ? [{ tag: "meta", attrs: { name: "yandex-verification", content: seo.verification.yandex } }]
+    : []),
+];
+
+const filteredHead = head.filter(
+  e =>
+    !(dedupTitle && e.tag === "title") &&
+    !(e.tag === "meta" && e.attrs?.charset) &&
+    !(e.tag === "script" && String(e.content ?? "").includes("StarlightThemeProvider")) &&
+    !(
+      seo.ogMeta &&
+      ogUrl &&
+      e.tag === "meta" &&
+      (e.attrs?.property === "og:image" ||
+        e.attrs?.property === "og:image:type" ||
+        e.attrs?.property === "og:image:alt" ||
+        e.attrs?.property === "og:image:secure_url" ||
+        e.attrs?.name === "twitter:image" ||
+        e.attrs?.name === "twitter:image:alt")
+    )
+);
+
+const all: HeadEntry[] = [{ tag: "meta", attrs: { charset: "utf-8" } }, ...extras, ...filteredHead];
+---
+
+<ClientRouter />
+{all.map(({ tag: Tag, attrs, content }) => <Tag {...attrs} set:html={content} />)}

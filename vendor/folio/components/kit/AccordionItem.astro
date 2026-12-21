@@ -1,0 +1,20 @@
+---
+// AccordionItem — 手风琴单项（见 Accordion.astro；独立 details 语义，勿加 data-answer）。
+interface Props {
+  /** 标题（summary 文案，支持纯文本；富文本请用 slot="title"） */
+  title: string;
+  /** 初始是否展开（默认收起） */
+  open?: boolean;
+}
+const { title, open = false } = Astro.props;
+---
+
+<details class="kit-accordion-item" {...open ? { open: true } : {}}>
+  <summary>
+    <span class="kit-accordion-item-title">{title}</span>
+    <slot name="title" />
+  </summary>
+  <div class="kit-accordion-item-body folio-prose-slot">
+    <slot />
+  </div>
+</details>

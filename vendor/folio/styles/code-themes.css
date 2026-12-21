@@ -1,0 +1,754 @@
+/* ==========================================================================
+   Starlight Folio — Semantic Code Highlighting Themes & Split Copy Button
+
+   - Default theme ("folio") adapts directly to palette.css surfaces across
+     gray / green / cream / dark without hardcoded off-palette tints.
+   - 11 curated Shiki preset palettes switch instantaneously via
+     `html[data-folio-code-theme="<id>"]` with 0 KB client JS.
+   - @media print forces crisp light-paper ink contrast regardless of dark mode.
+   ========================================================================== */
+
+/* Default ("folio"): light mode harmonizes with gray / green / cream palette.css surfaces */
+:root {
+  --fc-bg: color-mix(in srgb, var(--sl-color-gray-6, #eeece7) 72%, var(--sl-color-bg, #ffffff));
+  --fc-header-bg: var(--sl-color-gray-6, #eeece7);
+  --fc-border: var(--sl-color-gray-5, #dcd9d0);
+  --fc-fg: var(--sl-color-fg, #1e1d1a);
+  --fc-gutter: var(--sl-color-gray-3, #817c6e);
+  --fc-accent: var(--sl-color-text-accent, #5064a5);
+  --fc-selection: color-mix(in srgb, var(--sl-color-accent, #5064a5) 18%, transparent);
+  --fc-comment: #736e61;
+  --fc-keyword: #43579c;
+  --fc-operator: #595449;
+  --fc-fn: #1c6685;
+  --fc-type: #246b75;
+  --fc-string: #3b6e29;
+  --fc-number: #9e570e;
+  --fc-tag: #7a3f94;
+  --fc-param: #5c4936;
+  --fc-variable: #2b2822;
+  --fc-escape: #a62b54;
+}
+
+/* Default ("folio"): dark warm charcoal mode */
+:root[data-mode="dark"] {
+  --fc-bg: color-mix(in srgb, var(--sl-color-gray-6, #26241f) 88%, var(--sl-color-bg, #161512));
+  --fc-header-bg: var(--sl-color-bg-nav, #1d1c18);
+  --fc-border: var(--sl-color-gray-5, #3a372f);
+  --fc-fg: var(--sl-color-fg, #dedbd2);
+  --fc-gutter: var(--sl-color-gray-3, #908b7e);
+  --fc-accent: var(--sl-color-text-accent, #8797c9);
+  --fc-selection: color-mix(in srgb, var(--sl-color-accent, #8797c9) 24%, transparent);
+  --fc-comment: #908b7e;
+  --fc-keyword: #8ea4e2;
+  --fc-operator: #bab5a8;
+  --fc-fn: #6ec0df;
+  --fc-type: #74cbc4;
+  --fc-string: #94c977;
+  --fc-number: #e2b159;
+  --fc-tag: #c699e0;
+  --fc-param: #d5c5aa;
+  --fc-variable: #eeece6;
+  --fc-escape: #e67f9f;
+}
+
+/* GitHub */
+:root[data-folio-code-theme="github"] {
+  --fc-bg: #f6f8fa;
+  --fc-header-bg: #eff2f5;
+  --fc-border: #d0d7de;
+  --fc-fg: #1f2328;
+  --fc-gutter: #6e7781;
+  --fc-accent: #0969da;
+  --fc-selection: #0969da22;
+  --fc-comment: #6e7781;
+  --fc-keyword: #cf222e;
+  --fc-operator: #0550ae;
+  --fc-fn: #8250df;
+  --fc-type: #953800;
+  --fc-string: #0a3069;
+  --fc-number: #0550ae;
+  --fc-tag: #116329;
+  --fc-param: #953800;
+  --fc-variable: #1f2328;
+  --fc-escape: #cf222e;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="github"] {
+  --fc-bg: #161b22;
+  --fc-header-bg: #0d1117;
+  --fc-border: #30363d;
+  --fc-fg: #e6edf3;
+  --fc-gutter: #6e7681;
+  --fc-accent: #58a6ff;
+  --fc-selection: #388bfd33;
+  --fc-comment: #8b949e;
+  --fc-keyword: #ff7b72;
+  --fc-operator: #79c0ff;
+  --fc-fn: #d2a8ff;
+  --fc-type: #ffa657;
+  --fc-string: #a5d6ff;
+  --fc-number: #79c0ff;
+  --fc-tag: #7ee787;
+  --fc-param: #ffa657;
+  --fc-variable: #e6edf3;
+  --fc-escape: #ff7b72;
+}
+
+/* Catppuccin */
+:root[data-folio-code-theme="catppuccin"] {
+  --fc-bg: #eff1f5;
+  --fc-header-bg: #e6e9ef;
+  --fc-border: #ccd0da;
+  --fc-fg: #4c4f69;
+  --fc-gutter: #8c8fa1;
+  --fc-accent: #8839ef;
+  --fc-selection: #8839ef24;
+  --fc-comment: #8c8fa1;
+  --fc-keyword: #8839ef;
+  --fc-operator: #04a5e5;
+  --fc-fn: #1e66f5;
+  --fc-type: #df8e1d;
+  --fc-string: #40a02b;
+  --fc-number: #fe640b;
+  --fc-tag: #d20f39;
+  --fc-param: #e64553;
+  --fc-variable: #4c4f69;
+  --fc-escape: #ea76cb;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="catppuccin"] {
+  --fc-bg: #1e1e2e;
+  --fc-header-bg: #181825;
+  --fc-border: #313244;
+  --fc-fg: #cdd6f4;
+  --fc-gutter: #6c7086;
+  --fc-accent: #cba6f7;
+  --fc-selection: #cba6f733;
+  --fc-comment: #7f849c;
+  --fc-keyword: #cba6f7;
+  --fc-operator: #89dceb;
+  --fc-fn: #89b4fa;
+  --fc-type: #f9e2af;
+  --fc-string: #a6e3a1;
+  --fc-number: #fab387;
+  --fc-tag: #f38ba8;
+  --fc-param: #eba0ac;
+  --fc-variable: #cdd6f4;
+  --fc-escape: #f5c2e7;
+}
+
+/* Vitesse */
+:root[data-folio-code-theme="vitesse"] {
+  --fc-bg: #f7f7f7;
+  --fc-header-bg: #efefef;
+  --fc-border: #e0e0e0;
+  --fc-fg: #393a34;
+  --fc-gutter: #999999;
+  --fc-accent: #1e754f;
+  --fc-selection: #1e754f22;
+  --fc-comment: #a0ada0;
+  --fc-keyword: #1e754f;
+  --fc-operator: #ab5959;
+  --fc-fn: #59873a;
+  --fc-type: #2e8f82;
+  --fc-string: #b56959;
+  --fc-number: #2f798a;
+  --fc-tag: #1e754f;
+  --fc-param: #998418;
+  --fc-variable: #393a34;
+  --fc-escape: #ab5959;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="vitesse"] {
+  --fc-bg: #121212;
+  --fc-header-bg: #181818;
+  --fc-border: #2c2c2c;
+  --fc-fg: #dbd7ca;
+  --fc-gutter: #666666;
+  --fc-accent: #4d9375;
+  --fc-selection: #4d937533;
+  --fc-comment: #758575;
+  --fc-keyword: #4d9375;
+  --fc-operator: #cb7676;
+  --fc-fn: #80a665;
+  --fc-type: #5da994;
+  --fc-string: #c98a7d;
+  --fc-number: #4c9a91;
+  --fc-tag: #4d9375;
+  --fc-param: #e6cc77;
+  --fc-variable: #dbd7ca;
+  --fc-escape: #cb7676;
+}
+
+/* One Light / Dark */
+:root[data-folio-code-theme="one"] {
+  --fc-bg: #fafafa;
+  --fc-header-bg: #f0f0f1;
+  --fc-border: #dbdbdc;
+  --fc-fg: #383a42;
+  --fc-gutter: #9d9d9f;
+  --fc-accent: #4078f2;
+  --fc-selection: #4078f224;
+  --fc-comment: #a0a1a7;
+  --fc-keyword: #a626a4;
+  --fc-operator: #0184bc;
+  --fc-fn: #4078f2;
+  --fc-type: #c18401;
+  --fc-string: #50a14f;
+  --fc-number: #986801;
+  --fc-tag: #e45649;
+  --fc-param: #986801;
+  --fc-variable: #383a42;
+  --fc-escape: #0184bc;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="one"] {
+  --fc-bg: #282c34;
+  --fc-header-bg: #21252b;
+  --fc-border: #3b4048;
+  --fc-fg: #abb2bf;
+  --fc-gutter: #636d83;
+  --fc-accent: #61afef;
+  --fc-selection: #61afef33;
+  --fc-comment: #7f848e;
+  --fc-keyword: #c678dd;
+  --fc-operator: #56b6c2;
+  --fc-fn: #61afef;
+  --fc-type: #e5c07b;
+  --fc-string: #98c379;
+  --fc-number: #d19a66;
+  --fc-tag: #e06c75;
+  --fc-param: #d19a66;
+  --fc-variable: #abb2bf;
+  --fc-escape: #56b6c2;
+}
+
+/* Rose Pine */
+:root[data-folio-code-theme="rose-pine"] {
+  --fc-bg: #faf4ed;
+  --fc-header-bg: #f2e9e1;
+  --fc-border: #dfdad9;
+  --fc-fg: #575279;
+  --fc-gutter: #9893a5;
+  --fc-accent: #286983;
+  --fc-selection: #28698322;
+  --fc-comment: #9893a5;
+  --fc-keyword: #286983;
+  --fc-operator: #797593;
+  --fc-fn: #d7827e;
+  --fc-type: #56949f;
+  --fc-string: #ea9d34;
+  --fc-number: #b4637a;
+  --fc-tag: #56949f;
+  --fc-param: #907aa9;
+  --fc-variable: #575279;
+  --fc-escape: #b4637a;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="rose-pine"] {
+  --fc-bg: #191724;
+  --fc-header-bg: #1f1d2e;
+  --fc-border: #26233a;
+  --fc-fg: #e0def4;
+  --fc-gutter: #6e6a86;
+  --fc-accent: #c4a7e7;
+  --fc-selection: #c4a7e733;
+  --fc-comment: #908caa;
+  --fc-keyword: #31748f;
+  --fc-operator: #908caa;
+  --fc-fn: #ebbcba;
+  --fc-type: #9ccfd8;
+  --fc-string: #f6c177;
+  --fc-number: #eb6f92;
+  --fc-tag: #9ccfd8;
+  --fc-param: #c4a7e7;
+  --fc-variable: #e0def4;
+  --fc-escape: #eb6f92;
+}
+
+/* Everforest */
+:root[data-folio-code-theme="everforest"] {
+  --fc-bg: #fdf6e3;
+  --fc-header-bg: #f4f0d9;
+  --fc-border: #e0dcc7;
+  --fc-fg: #5c6a72;
+  --fc-gutter: #939f91;
+  --fc-accent: #8da101;
+  --fc-selection: #8da10124;
+  --fc-comment: #939f91;
+  --fc-keyword: #f85552;
+  --fc-operator: #f57d26;
+  --fc-fn: #8da101;
+  --fc-type: #dfa000;
+  --fc-string: #35a77c;
+  --fc-number: #df69ba;
+  --fc-tag: #f57d26;
+  --fc-param: #3a94c5;
+  --fc-variable: #5c6a72;
+  --fc-escape: #df69ba;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="everforest"] {
+  --fc-bg: #2d353b;
+  --fc-header-bg: #232a2e;
+  --fc-border: #475258;
+  --fc-fg: #d3c6aa;
+  --fc-gutter: #859289;
+  --fc-accent: #a7c080;
+  --fc-selection: #a7c08030;
+  --fc-comment: #859289;
+  --fc-keyword: #e67e80;
+  --fc-operator: #e69875;
+  --fc-fn: #a7c080;
+  --fc-type: #dbbc7f;
+  --fc-string: #83c092;
+  --fc-number: #d699b6;
+  --fc-tag: #e69875;
+  --fc-param: #7fbbb3;
+  --fc-variable: #d3c6aa;
+  --fc-escape: #d699b6;
+}
+
+/* Gruvbox */
+:root[data-folio-code-theme="gruvbox"] {
+  --fc-bg: #fbf1c7;
+  --fc-header-bg: #f2e5bc;
+  --fc-border: #d5c4a1;
+  --fc-fg: #3c3836;
+  --fc-gutter: #928374;
+  --fc-accent: #af3a03;
+  --fc-selection: #af3a0324;
+  --fc-comment: #928374;
+  --fc-keyword: #9d0006;
+  --fc-operator: #af3a03;
+  --fc-fn: #076678;
+  --fc-type: #b57614;
+  --fc-string: #79740e;
+  --fc-number: #8f3f71;
+  --fc-tag: #427b58;
+  --fc-param: #076678;
+  --fc-variable: #3c3836;
+  --fc-escape: #af3a03;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="gruvbox"] {
+  --fc-bg: #282828;
+  --fc-header-bg: #1d2021;
+  --fc-border: #3c3836;
+  --fc-fg: #ebdbb2;
+  --fc-gutter: #928374;
+  --fc-accent: #fe8019;
+  --fc-selection: #fe801933;
+  --fc-comment: #928374;
+  --fc-keyword: #fb4934;
+  --fc-operator: #fe8019;
+  --fc-fn: #83a598;
+  --fc-type: #fabd2f;
+  --fc-string: #b8bb26;
+  --fc-number: #d3869b;
+  --fc-tag: #8ec07c;
+  --fc-param: #83a598;
+  --fc-variable: #ebdbb2;
+  --fc-escape: #fe8019;
+}
+
+/* Solarized */
+:root[data-folio-code-theme="solarized"] {
+  --fc-bg: #fdf6e3;
+  --fc-header-bg: #eee8d5;
+  --fc-border: #ddd6c1;
+  --fc-fg: #586e75;
+  --fc-gutter: #93a1a1;
+  --fc-accent: #268bd2;
+  --fc-selection: #268bd224;
+  --fc-comment: #93a1a1;
+  --fc-keyword: #859900;
+  --fc-operator: #586e75;
+  --fc-fn: #268bd2;
+  --fc-type: #b58900;
+  --fc-string: #2aa198;
+  --fc-number: #d33682;
+  --fc-tag: #268bd2;
+  --fc-param: #cb4b16;
+  --fc-variable: #586e75;
+  --fc-escape: #dc322f;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="solarized"] {
+  --fc-bg: #002b36;
+  --fc-header-bg: #073642;
+  --fc-border: #164652;
+  --fc-fg: #93a1a1;
+  --fc-gutter: #586e75;
+  --fc-accent: #268bd2;
+  --fc-selection: #268bd233;
+  --fc-comment: #657b83;
+  --fc-keyword: #859900;
+  --fc-operator: #93a1a1;
+  --fc-fn: #268bd2;
+  --fc-type: #b58900;
+  --fc-string: #2aa198;
+  --fc-number: #d33682;
+  --fc-tag: #268bd2;
+  --fc-param: #cb4b16;
+  --fc-variable: #93a1a1;
+  --fc-escape: #dc322f;
+}
+
+/* Nord */
+:root[data-folio-code-theme="nord"] {
+  --fc-bg: #eceff4;
+  --fc-header-bg: #e5e9f0;
+  --fc-border: #d8dee9;
+  --fc-fg: #2e3440;
+  --fc-gutter: #7b88a1;
+  --fc-accent: #5e81ac;
+  --fc-selection: #5e81ac26;
+  --fc-comment: #7b88a1;
+  --fc-keyword: #5e81ac;
+  --fc-operator: #5e81ac;
+  --fc-fn: #3b6e8c;
+  --fc-type: #4c7a7c;
+  --fc-string: #4f7a44;
+  --fc-number: #8f5580;
+  --fc-tag: #5e81ac;
+  --fc-param: #8a5a44;
+  --fc-variable: #2e3440;
+  --fc-escape: #a64452;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="nord"] {
+  --fc-bg: #2e3440;
+  --fc-header-bg: #242933;
+  --fc-border: #434c5e;
+  --fc-fg: #d8dee9;
+  --fc-gutter: #7b88a1;
+  --fc-accent: #88c0d0;
+  --fc-selection: #88c0d033;
+  --fc-comment: #7b88a1;
+  --fc-keyword: #81a1c1;
+  --fc-operator: #81a1c1;
+  --fc-fn: #88c0d0;
+  --fc-type: #8fbcbb;
+  --fc-string: #a3be8c;
+  --fc-number: #b48ead;
+  --fc-tag: #81a1c1;
+  --fc-param: #d08770;
+  --fc-variable: #d8dee9;
+  --fc-escape: #bf616a;
+}
+
+/* Tokyo Night */
+:root[data-folio-code-theme="tokyo-night"] {
+  --fc-bg: #e6e7ed;
+  --fc-header-bg: #dcdee5;
+  --fc-border: #c4c8da;
+  --fc-fg: #343b58;
+  --fc-gutter: #848cb5;
+  --fc-accent: #2e7de9;
+  --fc-selection: #2e7de924;
+  --fc-comment: #848cb5;
+  --fc-keyword: #7847bd;
+  --fc-operator: #006a83;
+  --fc-fn: #2e7de9;
+  --fc-type: #007197;
+  --fc-string: #587539;
+  --fc-number: #b15c00;
+  --fc-tag: #d20f39;
+  --fc-param: #8c6c3e;
+  --fc-variable: #343b58;
+  --fc-escape: #c64343;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="tokyo-night"] {
+  --fc-bg: #1a1b26;
+  --fc-header-bg: #16161e;
+  --fc-border: #292e42;
+  --fc-fg: #c0caf5;
+  --fc-gutter: #565f89;
+  --fc-accent: #7aa2f7;
+  --fc-selection: #7aa2f733;
+  --fc-comment: #6a739b;
+  --fc-keyword: #bb9af7;
+  --fc-operator: #89ddff;
+  --fc-fn: #7aa2f7;
+  --fc-type: #2ac3de;
+  --fc-string: #9ece6a;
+  --fc-number: #ff9e64;
+  --fc-tag: #f7768e;
+  --fc-param: #e0af68;
+  --fc-variable: #c0caf5;
+  --fc-escape: #f7768e;
+}
+
+/* Dracula */
+:root[data-folio-code-theme="dracula"] {
+  --fc-bg: #f7f7f2;
+  --fc-header-bg: #eeeee7;
+  --fc-border: #d8d8ce;
+  --fc-fg: #282a36;
+  --fc-gutter: #6c728f;
+  --fc-accent: #644ac9;
+  --fc-selection: #644ac924;
+  --fc-comment: #6c728f;
+  --fc-keyword: #a3144d;
+  --fc-operator: #a3144d;
+  --fc-fn: #14710a;
+  --fc-type: #036a96;
+  --fc-string: #846e15;
+  --fc-number: #644ac9;
+  --fc-tag: #a3144d;
+  --fc-param: #a34d14;
+  --fc-variable: #282a36;
+  --fc-escape: #cb3a2a;
+}
+
+:root[data-mode="dark"][data-folio-code-theme="dracula"] {
+  --fc-bg: #282a36;
+  --fc-header-bg: #21222c;
+  --fc-border: #44475a;
+  --fc-fg: #f8f8f2;
+  --fc-gutter: #6272a4;
+  --fc-accent: #bd93f9;
+  --fc-selection: #bd93f933;
+  --fc-comment: #7d8bc0;
+  --fc-keyword: #ff79c6;
+  --fc-operator: #ff79c6;
+  --fc-fn: #50fa7b;
+  --fc-type: #8be9fd;
+  --fc-string: #f1fa8c;
+  --fc-number: #bd93f9;
+  --fc-tag: #ff79c6;
+  --fc-param: #ffb86c;
+  --fc-variable: #f8f8f2;
+  --fc-escape: #ff5555;
+}
+
+/* Unify Kit <CodeBlock> and RichTable code surfaces with the active code theme */
+.folio-code {
+  border-color: var(--fc-border);
+  background: var(--fc-bg);
+}
+
+.folio-code-header {
+  background: var(--fc-header-bg);
+  border-block-end-color: var(--fc-border);
+}
+
+.folio-code-pre,
+.folio-code-code {
+  color: var(--fc-fg);
+}
+
+.folio-tok {
+  color: var(--fc-fg);
+}
+
+/* Expressive Code: AGENTS §4 no floating text toast + compact split copy button */
+.expressive-code .copy .feedback {
+  display: none !important;
+}
+
+.expressive-code .copy {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+.expressive-code .copy > button:not(.folio-copy-caret) {
+  border-start-end-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+}
+
+.expressive-code .copy > button.is-copied::after,
+.expressive-code .copy > button:has(~ [aria-live] .feedback.show)::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") !important;
+}
+
+.expressive-code .copy > .folio-copy-caret {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  min-inline-size: 1.5rem;
+  block-size: auto;
+  margin: 0 !important;
+  margin-inline-start: -1px !important;
+  padding: 0;
+  border: 1px solid var(--fc-border, var(--sl-color-gray-5));
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  border-start-end-radius: var(--folio-radius-sm, 6px);
+  border-end-end-radius: var(--folio-radius-sm, 6px);
+  background: var(--fc-bg, var(--sl-color-bg));
+  color: var(--fc-gutter, var(--sl-color-gray-2));
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.expressive-code:hover .copy > .folio-copy-caret,
+.expressive-code:focus-within .copy > .folio-copy-caret,
+.expressive-code .copy > .folio-copy-caret[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .expressive-code .copy > .folio-copy-caret {
+    opacity: 0.9;
+  }
+}
+
+.expressive-code .copy > .folio-copy-caret:hover,
+.expressive-code .copy > .folio-copy-caret[aria-expanded="true"] {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-fg);
+}
+
+.expressive-code .copy > .folio-copy-caret svg {
+  inline-size: 12px;
+  block-size: 12px;
+  transition: transform 150ms ease;
+}
+
+.expressive-code .copy > .folio-copy-caret[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Kit <CodeBlock> & remark-code-tabs split copy group */
+.folio-code-copy-split {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  border-radius: var(--folio-radius-sm, 6px);
+}
+
+.folio-code-copy-split > .folio-code-toolbtn {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.folio-code-copy-split > .folio-code-copy-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.35rem;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--fc-border) 75%, transparent);
+  border-start-end-radius: var(--folio-radius-sm, 6px);
+  border-end-end-radius: var(--folio-radius-sm, 6px);
+  background: transparent;
+  color: var(--sl-color-gray-3);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.folio-code-copy-split > .folio-code-copy-caret:hover,
+.folio-code-copy-split > .folio-code-copy-caret[aria-expanded="true"] {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-fg);
+}
+
+.folio-code-copy-split > .folio-code-copy-caret svg {
+  inline-size: 12px;
+  block-size: 12px;
+  transition: transform 150ms ease;
+}
+
+.folio-code-copy-split > .folio-code-copy-caret[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* Shared floating Split Copy Menu (mounted once on document.body) */
+.folio-copy-menu {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 12.75rem;
+  margin: 0 !important;
+  padding: 0.3rem;
+  list-style: none;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-menu, 8px);
+  background: var(--sl-color-bg);
+  box-shadow: var(--sl-shadow-lg, 0 8px 24px rgb(0 0 0 / 0.16));
+}
+
+.folio-copy-menu[hidden] {
+  display: none;
+}
+
+.folio-copy-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  inline-size: 100%;
+  margin: 0 !important;
+}
+
+.folio-copy-menu__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-inline-size: 0;
+}
+
+.folio-copy-menu__title {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.folio-copy-menu__sub {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: var(--sl-color-gray-3);
+  white-space: nowrap;
+}
+
+/* Print: always force high-contrast light ink on crisp paper regardless of dark mode */
+@media print {
+  :root,
+  :root[data-mode="dark"],
+  :root[data-folio-code-theme],
+  :root[data-mode="dark"][data-folio-code-theme] {
+    --fc-bg: #f6f6f4;
+    --fc-header-bg: #eeeeea;
+    --fc-border: #cccccc;
+    --fc-fg: #181818;
+    --fc-gutter: #666666;
+    --fc-accent: #384a85;
+    --fc-comment: #5e5a50;
+    --fc-keyword: #334685;
+    --fc-operator: #444038;
+    --fc-fn: #145470;
+    --fc-type: #1b5962;
+    --fc-string: #2c591e;
+    --fc-number: #854608;
+    --fc-tag: #64307c;
+    --fc-param: #4e3d2b;
+    --fc-variable: #1f1d18;
+    --fc-escape: #8f2045;
+  }
+
+  .expressive-code .copy,
+  .folio-code-copy-split,
+  .folio-copy-menu {
+    display: none !important;
+  }
+}

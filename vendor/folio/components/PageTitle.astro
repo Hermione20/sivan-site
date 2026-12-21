@@ -1,0 +1,993 @@
+---
+/**
+ * PageTitle — Starlight PageTitle override for Starlight Folio.
+ *
+ * - Notion-style full-bleed cover banner with longhand CSS scroll-driven parallax.
+ * - Preserves `h1#_top` with paired `transition:name` + `transition:animate="initial"`.
+ * - BrushUp-style split action button:
+ *   - Hidden when `contentPassword` is set, or when both `geo.rawMarkdown` is off and page is not printable.
+ *   - When `geo.rawMarkdown` is off and page is printable: standalone Print button.
+ *   - When `geo.rawMarkdown` is on:
+ *     - Primary action: Print (if printable) -> Copy Markdown (if copyable) -> Ask AI (opens menu directly).
+ *     - Dropdown menu: Copy/Download Markdown (when copyable) + sliding tabs for
+ *       "Read in AI" (ChatGPT / Claude / Grok / DeepSeek) and "Open in Agent"
+ *       (Codex / Claude Desktop / Claude Code / Cursor / Devin / GitHub Copilot / OpenCode / Qoder),
+ *       plus "Use MCP" link when `geo.mcp` is enabled.
+ * - Copy guard when `copyable: false` (`html[data-folio-copyable="0"]`).
+ * - Optional Pagefind category filter metadata when `categories` is configured.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref, type FolioIconName } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import { buildAskAiPromptTemplate, isAiPromptGuarded } from "../lib/ai-prompts.js";
+import { resolveCategoryChainFromId, toTransitionName } from "../lib/categories.js";
+import { isPrintableEntry, printHrefForDocId } from "../print/index.js";
+
+const route = Astro.locals.starlightRoute as {
+  lang?: string;
+  locale?: string;
+  entry?: {
+    id: string;
+    data: {
+      title?: string;
+      description?: string;
+      template?: string;
+      cover?: string | { src: string; width?: number; height?: number };
+      printable?: boolean;
+      copyable?: boolean;
+      aiReadHref?: string;
+      draft?: boolean;
+      contentPassword?: string;
+      pubDatetime?: Date;
+      modDatetime?: Date | null;
+      lastUpdated?: Date | boolean;
+    };
+  };
+};
+
+const entry = route?.entry;
+const docId = entry?.id ?? "";
+const lang = route?.lang ?? "en";
+const locale = route?.locale ?? "";
+
+const isDocPage = entry !== undefined && entry.data.template !== "splash";
+const isProtected = Boolean(entry?.data?.contentPassword && entry.data.contentPassword.trim());
+const title = entry?.data?.title ?? "";
+const description = entry?.data?.description ?? "";
+
+const cover = entry?.data?.cover;
+const coverSrc = typeof cover === "string" ? cover : cover?.src;
+const wide = (typeof cover === "object" && cover?.width) || 1200;
+const high = (typeof cover === "object" && cover?.height) || 675;
+
+const rawDate =
+  entry?.data?.modDatetime ??
+  (entry?.data?.lastUpdated instanceof Date ? entry.data.lastUpdated : undefined) ??
+  entry?.data?.pubDatetime;
+
+const updatedIso = rawDate instanceof Date ? rawDate.toISOString().slice(0, 10) : "";
+const updatedDisplay =
+  rawDate instanceof Date
+    ? rawDate.toLocaleDateString(lang, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : "";
+
+const canPrint =
+  folioConfig.print &&
+  entry !== undefined &&
+  !isProtected &&
+  isPrintableEntry({
+    printable: entry.data.printable,
+    draft: entry.data.draft,
+    contentPassword: entry.data.contentPassword,
+  });
+
+const copyable = entry?.data?.copyable !== false;
+const rawEnabled = Boolean(
+  folioConfig.geo.rawMarkdown && docId && !isProtected && !entry?.data?.draft
+);
+const showSplitAction = !isProtected && (canPrint || rawEnabled);
+const hasDropdown = rawEnabled;
+
+const printHref = canPrint ? `${printHrefForDocId(docId)}?noprint=1` : "";
+const rawHref = `/raw/${docId}.md`;
+const aiReadHref = entry?.data?.aiReadHref || rawHref;
+const filename = docId.split("/").pop() || "document";
+
+const rawAbsolute = new URL(aiReadHref, Astro.site ?? Astro.url.origin).href;
+const aiGuarded = isAiPromptGuarded(entry?.data);
+const aiPromptTemplate = buildAskAiPromptTemplate({
+  lang,
+  guarded: aiGuarded,
+  baseTemplate: folioT(Astro.locals, "folio.page.aiPrompt"),
+  guardClause: folioT(Astro.locals, "folio.page.aiPromptGuard"),
+});
+const aiPrompt = aiPromptTemplate.replace("{url}", rawAbsolute);
+const openInTemplate = folioT(Astro.locals, "folio.page.openIn");
+const openInLabel = (name: string) => openInTemplate.replace("{name}", name);
+
+interface AiProviderItem {
+  label: string;
+  icon: FolioIconName;
+  pattern: string;
+}
+
+const aiWebChats: AiProviderItem[] = [
+  { label: openInLabel("ChatGPT"), icon: "ai-openai", pattern: "https://chatgpt.com/?q={P}" },
+  { label: openInLabel("Claude"), icon: "ai-claude", pattern: "https://claude.ai/new?q={P}" },
+  { label: openInLabel("Grok"), icon: "ai-grok", pattern: "https://grok.com/?q={P}" },
+  {
+    label: openInLabel("DeepSeek"),
+    icon: "ai-deepseek",
+    pattern: "https://chat.deepseek.com/?q={P}",
+  },
+];
+
+const aiAgentChats: AiProviderItem[] = [
+  { label: openInLabel("Codex"), icon: "ai-codex", pattern: "codex://new?prompt={P}" },
+  {
+    label: openInLabel("Claude Desktop"),
+    icon: "ai-claude",
+    pattern: "claude://claude.ai/new?q={P}",
+  },
+  {
+    label: openInLabel("Claude Code"),
+    icon: "ai-claudecode",
+    pattern: "claude-cli://open?q={P}",
+  },
+  {
+    label: openInLabel("Cursor"),
+    icon: "ai-cursor",
+    pattern: "cursor://anysphere.cursor-deeplink/prompt?text={P}",
+  },
+  {
+    label: openInLabel("Devin"),
+    icon: "ai-devin",
+    pattern: "windsurf://cascade/newChat?prompt={P}",
+  },
+  {
+    label: openInLabel("GitHub Copilot"),
+    icon: "ai-githubcopilot",
+    pattern: "ghapp://session/new?prompt={P}",
+  },
+  {
+    label: openInLabel("OpenCode"),
+    icon: "ai-opencode",
+    pattern: "opencode://new-session?prompt={P}",
+  },
+  {
+    label: openInLabel("Qoder"),
+    icon: "ai-qoder",
+    pattern: "qoder://aicoding.aicoding-deeplink/chat?text={P}&mode=agent",
+  },
+];
+
+const mcpEnabled = Boolean(folioConfig.geo.mcp);
+const rawMcpDocHref = folioConfig.geo.mcp ? folioConfig.geo.mcp.docHref : "/use-mcp";
+const mcpDocHref =
+  locale && rawMcpDocHref.startsWith("/") && !rawMcpDocHref.startsWith(`/${locale}/`)
+    ? `/${locale}${rawMcpDocHref}`
+    : rawMcpDocHref;
+
+const aiHref = (pattern: string) => pattern.replace("{P}", encodeURIComponent(aiPrompt));
+
+const categoryFilterPaths =
+  folioConfig.categories && docId
+    ? resolveCategoryChainFromId(
+        folioConfig.categories.tree,
+        docId,
+        folioConfig.categories.contentPrefix,
+        folioConfig.site
+      ).map(node => node.path)
+    : [];
+
+const printLabel = folioT(Astro.locals, "folio.page.print");
+const copyMdLabel = folioT(Astro.locals, "folio.page.copyMarkdown");
+const downloadMdLabel = folioT(Astro.locals, "folio.page.downloadMarkdown");
+const askAiLabel = folioT(Astro.locals, "folio.page.askAi");
+const moreActionsLabel = folioT(Astro.locals, "folio.page.moreActions");
+const actionsGroupLabel = folioT(Astro.locals, "folio.page.actionsLabel");
+const aiTabsLabel = folioT(Astro.locals, "folio.page.aiTabsLabel");
+const aiTabWebLabel = folioT(Astro.locals, "folio.page.aiTabWeb");
+const aiTabAgentLabel = folioT(Astro.locals, "folio.page.aiTabAgent");
+const useMcpLabel = folioT(Astro.locals, "folio.page.useMcp");
+const updatedLabel = folioT(Astro.locals, "folio.page.updated");
+
+const effectiveCopyable = isDocPage ? copyable : true;
+const copyGuardScript = `(() => {
+  const root = document.documentElement;
+  root.dataset.folioCopyable = ${effectiveCopyable ? "'1'" : "'0'"};
+  if (!root.dataset.folioCopyGuardInit) {
+    root.dataset.folioCopyGuardInit = '1';
+    const blocked = () => root.dataset.folioCopyable === '0';
+    document.addEventListener('copy', (event) => {
+      if (blocked()) event.preventDefault();
+    });
+    document.addEventListener('contextmenu', (event) => {
+      if (blocked()) event.preventDefault();
+    });
+  }
+})();`;
+---
+
+{
+  isDocPage && (
+    <>
+      {coverSrc && (
+        <figure class="folio-doc-cover" data-folio-cover style={`--cover-ratio: ${wide} / ${high}`}>
+          <div class="folio-doc-cover-media">
+            <img
+              src={coverSrc}
+              alt=""
+              width={wide}
+              height={high}
+              loading="eager"
+              decoding="async"
+              onerror="this.closest('figure').style.display='none'"
+            />
+          </div>
+        </figure>
+      )}
+
+      <h1
+        id="_top"
+        transition:name={toTransitionName(Astro.url.pathname)}
+        transition:animate="initial"
+      >
+        {title}
+      </h1>
+
+      {description && <p class="folio-doc-desc">{description}</p>}
+
+      {(updatedDisplay || showSplitAction) && (
+        <div class="folio-doc-meta-row not-content">
+          <div class="folio-doc-meta-left">
+            {updatedDisplay && (
+              <p class="folio-doc-date">
+                {updatedLabel} <time datetime={updatedIso}>{updatedDisplay}</time>
+              </p>
+            )}
+          </div>
+
+          {showSplitAction && (
+            <div
+              class:list={[
+                "folio-doc-split",
+                "print:hidden",
+                !hasDropdown && "folio-doc-split--single",
+              ]}
+              data-folio-doc-split
+              data-ai-prompt-template={aiPromptTemplate}
+            >
+              {canPrint ? (
+                <a class="folio-doc-split__main" href={printHref} target="_blank" rel="noopener">
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <use href={iconHref("printer")} />
+                  </svg>
+                  <span>{printLabel}</span>
+                </a>
+              ) : copyable ? (
+                <button type="button" class="folio-doc-split__main" data-folio-doc-copy={rawHref}>
+                  <svg
+                    class="folio-copy-icon"
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <use href={iconHref("copy-alt")} />
+                  </svg>
+                  <svg
+                    class="folio-check-icon"
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <use href={iconHref("check-alt")} />
+                  </svg>
+                  <span>{copyMdLabel}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  class="folio-doc-split__main folio-doc-split__main--solo"
+                  aria-expanded="false"
+                  data-folio-doc-menu-toggle
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <use href={iconHref("sparkle")} />
+                  </svg>
+                  <span>{askAiLabel}</span>
+                </button>
+              )}
+
+              {hasDropdown && (canPrint || copyable) && (
+                <button
+                  type="button"
+                  class="folio-doc-split__caret"
+                  aria-expanded="false"
+                  aria-label={moreActionsLabel}
+                  data-folio-doc-menu-toggle
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <use href={iconHref("chevron-down")} />
+                  </svg>
+                </button>
+              )}
+
+              {hasDropdown && (
+                <div
+                  class="folio-doc-menu"
+                  role="group"
+                  aria-label={actionsGroupLabel}
+                  hidden
+                  data-folio-doc-menu
+                  data-folio-popover=""
+                >
+                  {copyable && (
+                    <button
+                      type="button"
+                      class="folio-doc-menu__item"
+                      data-folio-doc-copy={rawHref}
+                    >
+                      <svg
+                        class="folio-copy-icon"
+                        aria-hidden="true"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <use href={iconHref("copy-alt")} />
+                      </svg>
+                      <svg
+                        class="folio-check-icon"
+                        aria-hidden="true"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <use href={iconHref("check-alt")} />
+                      </svg>
+                      <span>{copyMdLabel}</span>
+                    </button>
+                  )}
+
+                  {copyable && (
+                    <a class="folio-doc-menu__item" href={rawHref} download={`${filename}.md`}>
+                      <svg
+                        aria-hidden="true"
+                        width="15"
+                        height="15"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <use href={iconHref("download")} />
+                      </svg>
+                      <span>{downloadMdLabel}</span>
+                    </a>
+                  )}
+
+                  <div
+                    class="folio-doc-menu__tabs"
+                    role="tablist"
+                    aria-label={aiTabsLabel}
+                    data-folio-ai-tabs
+                    data-sliding-tabs
+                    data-glider-active='[aria-selected="true"]'
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      class="folio-doc-menu__tab"
+                      id="folio-ai-tab-web"
+                      aria-selected="true"
+                      aria-controls="folio-ai-panel-web"
+                      data-folio-ai-tab="web"
+                    >
+                      {aiTabWebLabel}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      class="folio-doc-menu__tab"
+                      id="folio-ai-tab-agent"
+                      aria-selected="false"
+                      aria-controls="folio-ai-panel-agent"
+                      tabindex="-1"
+                      data-folio-ai-tab="agent"
+                    >
+                      {aiTabAgentLabel}
+                    </button>
+                  </div>
+
+                  <div
+                    class="folio-doc-menu__panel"
+                    role="tabpanel"
+                    id="folio-ai-panel-web"
+                    aria-labelledby="folio-ai-tab-web"
+                    data-folio-ai-panel="web"
+                  >
+                    {aiWebChats.map(item => (
+                      <a
+                        class="folio-doc-menu__item"
+                        href={aiHref(item.pattern)}
+                        target="_blank"
+                        rel="noopener"
+                        data-ai-pattern={item.pattern}
+                        data-raw-href={aiReadHref}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                          <use href={iconHref(item.icon)} />
+                        </svg>
+                        <span>{item.label}</span>
+                      </a>
+                    ))}
+                  </div>
+
+                  <div
+                    class="folio-doc-menu__panel"
+                    role="tabpanel"
+                    id="folio-ai-panel-agent"
+                    aria-labelledby="folio-ai-tab-agent"
+                    data-folio-ai-panel="agent"
+                    hidden
+                  >
+                    {aiAgentChats.map(item => (
+                      <a
+                        class="folio-doc-menu__item"
+                        href={aiHref(item.pattern)}
+                        target="_blank"
+                        rel="noopener"
+                        data-ai-pattern={item.pattern}
+                        data-raw-href={aiReadHref}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                          <use href={iconHref(item.icon)} />
+                        </svg>
+                        <span>{item.label}</span>
+                      </a>
+                    ))}
+
+                    {mcpEnabled && (
+                      <a class="folio-doc-menu__item" href={mcpDocHref}>
+                        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                          <use href={iconHref("ai-mcp")} />
+                        </svg>
+                        <span>{useMcpLabel}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {categoryFilterPaths.map(catPath => (
+        <span class="sr-only" data-pagefind-filter="category">
+          {catPath}
+        </span>
+      ))}
+    </>
+  )
+}
+
+<script is:inline data-astro-rerun set:html={copyGuardScript} />
+
+<style>
+  .folio-doc-cover {
+    margin: -1.5rem calc(-1 * var(--sl-content-pad-x)) 0;
+    aspect-ratio: var(--cover-ratio, 16 / 9);
+    border: 0;
+    border-radius: 0;
+    background-color: var(--sl-color-gray-6);
+    overflow: clip;
+  }
+
+  .folio-doc-cover-media {
+    display: block;
+    transform-origin: center center;
+  }
+
+  .folio-doc-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    transform-origin: center center;
+    content-visibility: visible;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .folio-doc-cover-media {
+      animation: folio-cover-enter 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @supports (animation-timeline: view()) {
+      .folio-doc-cover img {
+        /* Keep scroll-driven animation declarations strictly longhand so CSS minifiers never merge view() into animation shorthand. */
+        will-change: transform;
+        animation-name: folio-cover-parallax;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: exit 0% exit 100%;
+      }
+    }
+  }
+
+  @keyframes folio-cover-enter {
+    from {
+      transform: scale(1.04);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes folio-cover-parallax {
+    from {
+      transform: scale(1) translateY(0);
+    }
+    to {
+      transform: scale(1.4) translateY(8%);
+    }
+  }
+
+  h1 {
+    margin-top: 1rem;
+    font-size: var(--sl-text-h1);
+    line-height: var(--sl-line-height-headings);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .folio-doc-desc {
+    margin-block: 0.375rem 0;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-doc-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block-start: 0.875rem;
+  }
+
+  .folio-doc-meta-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+  }
+
+  .folio-doc-date {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* Split action button (BrushUp layout) */
+  .folio-doc-split {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    margin-inline-start: auto;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-control);
+    overflow: visible;
+  }
+
+  .folio-doc-split__main {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 !important;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-start-start-radius: var(--folio-radius-control);
+    border-end-start-radius: var(--folio-radius-control);
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    font-size: 0.8125rem;
+    font-family: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .folio-doc-split--single .folio-doc-split__main,
+  .folio-doc-split__main--solo {
+    border-radius: var(--folio-radius-control);
+  }
+
+  .folio-doc-split__caret {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 !important;
+    padding: 0 0.5rem;
+    border: 0;
+    border-inline-start: 1px solid var(--sl-color-gray-5);
+    border-start-end-radius: var(--folio-radius-control);
+    border-end-end-radius: var(--folio-radius-control);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .folio-doc-split__main:hover,
+  .folio-doc-split__caret:hover {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+  }
+
+  .folio-doc-split__main:focus-visible,
+  .folio-doc-split__caret:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  [data-folio-doc-copy]:not([data-copied="1"]) .folio-check-icon,
+  [data-folio-doc-copy][data-copied="1"] .folio-copy-icon {
+    display: none;
+  }
+
+  [data-folio-doc-copy][data-copied="1"] .folio-check-icon {
+    color: var(--sl-color-green);
+  }
+
+  .folio-doc-menu {
+    position: absolute;
+    inset-block-start: calc(100% + 0.375rem);
+    inset-inline-end: 0;
+    z-index: 30;
+    min-inline-size: 12.5rem;
+    padding: 0.375rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-menu);
+    background: var(--sl-color-bg);
+    box-shadow: var(--sl-shadow-lg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .folio-doc-menu[data-flip] {
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 0.375rem);
+  }
+
+  .folio-doc-menu[hidden] {
+    display: none;
+  }
+
+  .folio-doc-menu__item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    inline-size: 100%;
+    margin: 0 !important;
+    padding: 0.4rem 0.625rem;
+    border: 0;
+    border-radius: var(--folio-radius-menu-item);
+    background: transparent;
+    color: var(--sl-color-gray-1);
+    font-size: 0.8125rem;
+    font-family: inherit;
+    text-align: start;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .folio-doc-menu__item:hover,
+  .folio-doc-menu__item:focus-visible {
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+    outline: none;
+  }
+
+  .folio-doc-menu__tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.125rem;
+    margin-block: 0.25rem;
+    padding: 0.1875rem;
+    border-radius: var(--folio-radius-md);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-doc-menu__tab {
+    position: relative;
+    z-index: 1;
+    margin: 0 !important;
+    padding: 0.3125rem 0.375rem;
+    border: 0;
+    border-radius: var(--folio-radius-sm);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font-family: inherit;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .folio-doc-menu__tab:hover {
+    color: var(--sl-color-white);
+  }
+
+  .folio-doc-menu__tab[aria-selected="true"] {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-doc-menu__panel[hidden] {
+    display: none;
+  }
+</style>
+
+<script>
+  import {
+    animatePopoverBounds,
+    notifyPopoverOpen,
+    registerPopover,
+  } from "../lib/popover-manager.js";
+  import { initSlidingIndicators } from "../lib/sliding-indicator.js";
+
+  function setupAiLinks(): void {
+    for (const split of document.querySelectorAll<HTMLElement>("[data-folio-doc-split]")) {
+      const template =
+        split.dataset.aiPromptTemplate || "Read {url} and answer questions about it.";
+      for (const link of split.querySelectorAll<HTMLAnchorElement>(
+        "a[data-ai-pattern][data-raw-href]"
+      )) {
+        const url = new URL(link.dataset.rawHref!, window.location.origin).href;
+        const prompt = template.replace("{url}", url);
+        const next = link.dataset.aiPattern!.replace("{P}", encodeURIComponent(prompt));
+        if (link.href !== next) link.setAttribute("href", next);
+      }
+    }
+  }
+
+  function fitDocMenu(menu: HTMLElement, split: HTMLElement): void {
+    menu.removeAttribute("data-flip");
+    menu.style.removeProperty("max-block-size");
+    const splitRect = split.getBoundingClientRect();
+    const header = document.querySelector<HTMLElement>("header.header");
+    const topBound = (header?.getBoundingClientRect().bottom ?? 0) + 8;
+    const below = window.innerHeight - splitRect.bottom - 14;
+    const above = splitRect.top - topBound - 6;
+    if (menu.getBoundingClientRect().height <= below) return;
+    if (above > below) {
+      menu.setAttribute("data-flip", "");
+      menu.style.maxBlockSize = `${Math.max(above, 0)}px`;
+    } else {
+      menu.style.maxBlockSize = `${Math.max(below, 0)}px`;
+    }
+  }
+
+  let docSplitGlobalBound = false;
+  function bindDocSplitGlobals(): void {
+    if (docSplitGlobalBound) return;
+    docSplitGlobalBound = true;
+
+    document.addEventListener("click", event => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      for (const split of document.querySelectorAll<HTMLElement>("[data-folio-doc-split]")) {
+        const menu = split.querySelector<HTMLElement>("[data-folio-doc-menu]");
+        const toggle = split.querySelector<HTMLButtonElement>("[data-folio-doc-menu-toggle]");
+        if (menu && !menu.hidden && !split.contains(target)) {
+          menu.hidden = true;
+          toggle?.setAttribute("aria-expanded", "false");
+        }
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      for (const split of document.querySelectorAll<HTMLElement>("[data-folio-doc-split]")) {
+        const menu = split.querySelector<HTMLElement>("[data-folio-doc-menu]");
+        const toggle = split.querySelector<HTMLButtonElement>("[data-folio-doc-menu-toggle]");
+        if (menu && !menu.hidden) {
+          const wasInside = split.contains(document.activeElement);
+          menu.hidden = true;
+          toggle?.setAttribute("aria-expanded", "false");
+          if (wasInside) toggle?.focus();
+        }
+      }
+    });
+
+    window.addEventListener(
+      "resize",
+      () => {
+        for (const split of document.querySelectorAll<HTMLElement>("[data-folio-doc-split]")) {
+          const menu = split.querySelector<HTMLElement>("[data-folio-doc-menu]");
+          if (menu && !menu.hidden) {
+            animatePopoverBounds(menu, () => fitDocMenu(menu, split));
+          }
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  function setupDocSplit(): void {
+    bindDocSplitGlobals();
+    for (const split of document.querySelectorAll<HTMLElement>(
+      "[data-folio-doc-split]:not([data-split-init])"
+    )) {
+      split.setAttribute("data-split-init", "1");
+      const toggle = split.querySelector<HTMLButtonElement>("[data-folio-doc-menu-toggle]");
+      const menu = split.querySelector<HTMLElement>("[data-folio-doc-menu]");
+      if (!toggle || !menu) continue;
+
+      const setOpen = (open: boolean, restoreFocus = false) => {
+        if (open) notifyPopoverOpen(split);
+        menu.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        if (open) {
+          fitDocMenu(menu, split);
+          initSlidingIndicators(menu);
+        } else if (restoreFocus) {
+          toggle.focus();
+        }
+      };
+
+      const isOpen = () => !menu.hidden;
+
+      registerPopover({
+        root: split,
+        menu,
+        close: restoreFocus => setOpen(false, Boolean(restoreFocus)),
+      });
+
+      toggle.addEventListener("click", event => {
+        event.stopPropagation();
+        setOpen(!isOpen());
+      });
+    }
+  }
+
+  function setupAiTabs(): void {
+    for (const tablist of document.querySelectorAll<HTMLElement>(
+      "[data-folio-ai-tabs]:not([data-tabs-init])"
+    )) {
+      tablist.setAttribute("data-tabs-init", "1");
+      const tabs = [...tablist.querySelectorAll<HTMLButtonElement>("[data-folio-ai-tab]")];
+      const select = (current: HTMLButtonElement) => {
+        const menu = tablist.closest<HTMLElement>("[data-folio-doc-menu]");
+        const split = tablist.closest<HTMLElement>("[data-folio-doc-split]");
+        const apply = () => {
+          for (const tab of tabs) {
+            const active = tab === current;
+            tab.setAttribute("aria-selected", String(active));
+            tab.tabIndex = active ? 0 : -1;
+            const panel = document.getElementById(tab.getAttribute("aria-controls") ?? "");
+            if (panel) panel.hidden = !active;
+          }
+          if (menu && split) fitDocMenu(menu, split);
+        };
+        if (menu && !menu.hidden) {
+          animatePopoverBounds(menu, apply);
+        } else {
+          apply();
+        }
+      };
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => select(tab));
+        tab.addEventListener("keydown", event => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const offset = event.key === "ArrowRight" ? 1 : tabs.length - 1;
+          const next = tabs[(index + offset) % tabs.length];
+          select(next);
+          next.focus();
+        });
+      });
+    }
+  }
+
+  function setupCopyMarkdown(): void {
+    for (const btn of document.querySelectorAll<HTMLButtonElement>(
+      "[data-folio-doc-copy]:not([data-copy-init])"
+    )) {
+      btn.setAttribute("data-copy-init", "1");
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      btn.addEventListener("click", async () => {
+        const href = btn.dataset.folioDocCopy;
+        if (!href) return;
+        try {
+          const res = await fetch(href);
+          if (!res.ok) return;
+          await navigator.clipboard.writeText(await res.text());
+        } catch {
+          return;
+        }
+        btn.dataset.copied = "1";
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          delete btn.dataset.copied;
+        }, 2000);
+      });
+    }
+  }
+
+  function initPageTitleActions(): void {
+    setupAiLinks();
+    setupDocSplit();
+    setupAiTabs();
+    setupCopyMarkdown();
+  }
+
+  initPageTitleActions();
+  document.addEventListener("astro:page-load", initPageTitleActions);
+</script>

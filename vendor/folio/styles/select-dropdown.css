@@ -1,0 +1,233 @@
+/* ==========================================================================
+   Starlight Folio — Unified Custom SelectDropdown Stylesheet
+
+   Aligned with BrushUp's custom dropdown + TabGlider contract.
+   Imported by `kit.css` and also exportable standalone for fullscreen shells.
+   ========================================================================== */
+
+.folio-select {
+  position: relative;
+  display: inline-block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+
+.folio-select--full {
+  display: block;
+  inline-size: 100%;
+}
+
+.folio-select__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  inline-size: 100%;
+  min-block-size: 2.15rem;
+  margin: 0 !important;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-menu-item, var(--folio-radius-sm, 6px));
+  background: var(--sl-color-bg);
+  color: var(--sl-color-gray-1, var(--sl-color-fg));
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.folio-select__trigger:hover:not(:disabled),
+.folio-select__trigger[aria-expanded="true"]:not(:disabled) {
+  border-color: var(--sl-color-gray-4, var(--sl-color-gray-3));
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white, var(--sl-color-fg));
+}
+
+.folio-select__trigger:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+  border-color: var(--sl-color-accent);
+}
+
+.folio-select__trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.folio-select__label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folio-select__caret {
+  flex-shrink: 0;
+  color: var(--sl-color-gray-2, var(--sl-color-gray-3));
+  transition: transform 0.15s ease;
+}
+
+.folio-select__trigger[aria-expanded="true"] .folio-select__caret {
+  transform: rotate(180deg);
+}
+
+/* Fixed-position popup avoids clipping inside overflow:hidden containers and dialogs */
+.folio-select__menu {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 80;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-inline-size: min(22rem, calc(100vw - 1rem));
+  max-block-size: min(15.5rem, calc(100vh - 1rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 !important;
+  padding: 0.375rem;
+  list-style: none;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-menu, var(--folio-radius-md, 8px));
+  background: var(--sl-color-bg);
+  box-shadow: var(--sl-shadow-lg, 0 4px 12px rgb(0 0 0 / 0.14));
+}
+
+.folio-select__menu[hidden] {
+  display: none;
+}
+
+.folio-select__menu > li {
+  margin: 0 !important;
+  padding: 0;
+  list-style: none;
+}
+
+.folio-select__menu > li + li {
+  margin-top: 0.125rem !important;
+}
+
+/* Shared .tab-glider base + menu highlight (works in standalone shells too) */
+.folio-select__menu .tab-glider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--folio-radius-menu-item, var(--folio-radius-sm, 6px));
+  background: color-mix(
+    in srgb,
+    var(--sl-color-text-accent, var(--sl-color-accent)) 11%,
+    transparent
+  );
+  box-shadow: none;
+  opacity: 0;
+  transition:
+    transform 0.22s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    width 0.22s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    height 0.22s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    opacity 0.15s ease;
+}
+
+.folio-select__option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  margin: 0 !important;
+  padding: 0.4rem 0.625rem;
+  border: 0;
+  border-radius: var(--folio-radius-menu-item, var(--folio-radius-sm, 6px));
+  background: transparent;
+  color: var(--sl-color-gray-1, var(--sl-color-fg));
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.folio-select__option[hidden] {
+  display: none !important;
+}
+
+.folio-select__option:hover:not(:disabled):not([aria-selected="true"]),
+.folio-select__option:focus-visible:not(:disabled):not([aria-selected="true"]) {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white, var(--sl-color-fg));
+  outline: none;
+}
+
+.folio-select__option:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: -2px;
+}
+
+.folio-select__option[aria-selected="true"] {
+  background: transparent;
+  color: var(--sl-color-text-accent, var(--sl-color-accent));
+  font-weight: 600;
+}
+
+.folio-select__option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.folio-select__option-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* Compact toolbar sizing */
+.folio-select--compact .folio-select__trigger {
+  min-block-size: 1.95rem;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8125rem;
+}
+
+.folio-select--compact .folio-select__option {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8125rem;
+}
+
+/* Self-contained square icon-only mode (for compact toolbars & shells) */
+.folio-select--icon-only .folio-select__trigger {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--folio-select-icon-size, 2rem);
+  block-size: var(--folio-select-icon-size, 2rem);
+  min-block-size: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.folio-select--icon-only .folio-select__icon {
+  flex-shrink: 0;
+}
+
+.folio-select--icon-only .folio-select__label,
+.folio-select--icon-only .folio-select__caret {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folio-select__trigger,
+  .folio-select__caret,
+  .folio-select__option,
+  .folio-select__menu .tab-glider {
+    transition: none;
+  }
+}

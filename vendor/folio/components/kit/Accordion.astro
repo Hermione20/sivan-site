@@ -1,0 +1,75 @@
+---
+// Accordion — 手风琴折叠容器（kit 组件，与题库答案 details[data-answer] 无关：
+// 不进导航栏答案计数 / 全局三态钮 / 自测隐藏，语义为「内容分组折叠」）。
+// 用法：
+//   <Accordion>
+//     <AccordionItem title="标题一">内容一</AccordionItem>
+//     <AccordionItem title="标题二" open>内容二</AccordionItem>
+//   </Accordion>
+interface Props {
+  /** 是否允许多项同时展开（默认是；false 时展开一项自动收起其余） */
+  exclusive?: boolean;
+}
+const { exclusive = false } = Astro.props;
+---
+
+<ul
+  class:list={["kit-accordion", "not-content", { "kit-accordion-exclusive": exclusive }]}
+  data-kit-accordion
+>
+  <slot />
+</ul>
+
+<script>
+  // exclusive mode: only collapse direct sibling items belonging to the SAME accordion
+  // (prevents nested <Accordion> from collapsing outer <Accordion exclusive> items).
+  let accordionRevealBound = false;
+
+  function setupExclusiveAccordions() {
+    document
+      .querySelectorAll<HTMLUListElement>("ul[data-kit-accordion].kit-accordion-exclusive")
+      .forEach(ul => {
+        if (ul.dataset.kitBound) return;
+        ul.dataset.kitBound = "1";
+        ul.addEventListener(
+          "toggle",
+          e => {
+            const target = e.target;
+            if (!(target instanceof HTMLDetailsElement) || !target.open) return;
+            if (target.closest("ul[data-kit-accordion]") !== ul) return;
+            ul.querySelectorAll<HTMLDetailsElement>("details.kit-accordion-item[open]").forEach(
+              d => {
+                if (d !== target && d.closest("ul[data-kit-accordion]") === ul) {
+                  d.open = false;
+                }
+              }
+            );
+          },
+          true
+        );
+      });
+
+    if (!accordionRevealBound) {
+      accordionRevealBound = true;
+      document.addEventListener(
+        "toggle",
+        e => {
+          const target = e.target;
+          if (!(target instanceof HTMLDetailsElement) || !target.open) return;
+          if (
+            target.classList.contains("kit-accordion-item") ||
+            target.hasAttribute("data-folio-callout") ||
+            target.hasAttribute("data-answer")
+          ) {
+            document.dispatchEvent(
+              new CustomEvent("folio:container-reveal", { detail: { container: target } })
+            );
+          }
+        },
+        true
+      );
+    }
+  }
+  setupExclusiveAccordions();
+  document.addEventListener("astro:page-load", setupExclusiveAccordions);
+</script>

@@ -1,0 +1,40 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import nav from '../data/top-nav.json';
+
+interface Props {
+  frontmatter: { title: string; description: string };
+}
+const { frontmatter } = Astro.props;
+---
+<StarlightPage
+  frontmatter={{ ...frontmatter, template: 'splash', tableOfContents: false, printable: false }}
+  hasSidebar={false}
+>
+  <nav class="mobile-links not-content" aria-label="网站导航" data-pagefind-ignore>
+    {nav.map(({ label, href }) => (
+      <a href={href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+    ))}
+  </nav>
+  <slot />
+</StarlightPage>
+
+<style>
+  .mobile-links { display: none; }
+  @media screen and (max-width: 49.99rem) {
+    .mobile-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--sl-color-hairline);
+    }
+    .mobile-links a {
+      padding: 0.7rem 0.1rem;
+      font-size: 0.9rem;
+      color: var(--sl-color-text);
+      text-decoration: none;
+    }
+    .mobile-links a[aria-current] { font-weight: 700; color: var(--sl-color-text-accent); }
+  }
+</style>

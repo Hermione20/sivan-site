@@ -1,0 +1,62 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import { folioIcons, iconHref, type FolioIconName } from "../../assets/icons/index.js";
+import Icon from "./Icon.astro";
+import { Icons, type StarlightIcon } from "./icons-internal";
+
+interface Props extends Omit<HTMLAttributes<"a">, "title"> {
+  title: string;
+  description?: string;
+  /** 布局：full 单行铺满 / center 单个居中（默认）/ half 一行两列（连续两个自动并排） */
+  layout?: "full" | "center" | "half";
+  /** 可选图标：内置 Folio 图标名、Starlight 图标名、SVG Sprite `#id` 或图片 URL */
+  icon?: FolioIconName | StarlightIcon | (string & {});
+}
+
+const { title, description, layout, icon, ...attributes } = Astro.props;
+const hasIconSlot = Astro.slots.has("icon");
+const isFolioIcon = Boolean(icon && icon in folioIcons);
+const isStarlightIcon = Boolean(icon && !isFolioIcon && icon in Icons);
+const isSpriteHref = Boolean(icon && !isFolioIcon && !isStarlightIcon && icon.includes("#"));
+const isImageSrc = Boolean(icon && !isFolioIcon && !isStarlightIcon && !isSpriteHref);
+---
+
+<div class:list={["kit-card-layout", "not-content", layout ?? "center"]}>
+  <div class="sl-link-card">
+    <span class="sl-flex stack">
+      <a {...attributes}>
+        <span class="folio-linkcard-head">
+          {
+            hasIconSlot ? (
+              <span class="folio-linkcard-icon" aria-hidden="true">
+                <slot name="icon" />
+              </span>
+            ) : isFolioIcon ? (
+              <svg class="folio-linkcard-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <use href={iconHref(icon as FolioIconName)} />
+              </svg>
+            ) : isStarlightIcon ? (
+              <Icon name={icon as StarlightIcon} class="folio-linkcard-icon" />
+            ) : isSpriteHref ? (
+              <svg class="folio-linkcard-icon" aria-hidden="true">
+                <use href={icon} />
+              </svg>
+            ) : isImageSrc ? (
+              <img
+                class="folio-linkcard-icon"
+                src={icon}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : null
+          }
+          <span class="title" set:html={title} />
+        </span>
+      </a>
+      {description && <span class="description" set:html={description} />}
+    </span>
+    <Icon name="right-arrow" size="1.333em" class="icon rtl:flip" />
+  </div>
+</div>

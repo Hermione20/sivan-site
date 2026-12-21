@@ -1,0 +1,262 @@
+/* Starlight Folio Layout — compact desktop geometry, sidebar collapse/drawer, declarative reader prefs. */
+
+@media (min-width: 72rem) {
+  :root {
+    --sl-sidebar-width: 20rem;
+    --sl-content-width: 73.5rem;
+  }
+
+  .right-sidebar-container {
+    width: 17.5rem;
+    margin-inline-end: 1rem;
+  }
+
+  [data-has-sidebar][data-has-toc] .main-pane {
+    width: min(calc(100% - 17.5rem - 2rem), var(--sl-content-width));
+    margin-inline: auto;
+  }
+
+  .right-sidebar {
+    width: calc(17.5rem - 1rem);
+    padding-inline: 0.25rem 0.5rem;
+  }
+
+  .right-sidebar .sl-container {
+    width: calc(17.5rem - 1rem - 2 * var(--sl-sidebar-pad-x));
+    max-width: none;
+  }
+
+  .right-sidebar-panel {
+    block-size: 100%;
+    box-sizing: border-box;
+  }
+
+  .right-sidebar-panel .sl-container {
+    block-size: 100%;
+  }
+
+  .folio-toc-item {
+    padding-inline-end: 0.75rem;
+  }
+}
+
+/* Splash / non-sidebar pages center cleanly within content width */
+html:not([data-has-sidebar]) .content-panel {
+  padding-inline: max(
+    var(--sl-content-pad-x),
+    calc((100% - var(--sl-content-width)) / 2 + var(--sl-content-pad-x))
+  );
+}
+
+/* Sidebar collapse toggle */
+.folio-sidebar-toggle {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: calc(100% + 2 * var(--sl-sidebar-pad-x));
+  margin-inline: calc(-1 * var(--sl-sidebar-pad-x));
+  margin-block-start: auto;
+  padding: 0.6rem var(--sl-sidebar-pad-x);
+  border: 0;
+  border-block-start: 1px solid var(--sl-color-hairline);
+  background: var(--sl-color-bg-sidebar, var(--sl-color-bg));
+  color: var(--sl-color-gray-3);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.folio-sidebar-toggle:hover {
+  color: var(--sl-color-text-accent);
+}
+
+.folio-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: -2px;
+}
+
+.folio-sidebar-toggle-icon {
+  transition: transform 150ms var(--folio-ease-out);
+}
+
+@media (min-width: 50rem) {
+  html.folio-sidebar-collapsed .folio-sidebar-toggle-icon {
+    transform: rotate(180deg);
+  }
+
+  html.folio-sidebar-collapsed .sidebar-content > :not(.folio-sidebar-toggle) {
+    display: none;
+  }
+
+  html.folio-sidebar-collapsed .sidebar-content::after {
+    display: none;
+  }
+}
+
+html[data-folio-drawer]
+  #starlight__sidebar:popover-open
+  .sidebar-content
+  > :not(.folio-sidebar-toggle) {
+  display: revert !important;
+}
+
+/* Native popover drawer when sidebar column is hidden on desktop/tablet */
+#starlight__sidebar::backdrop {
+  background: var(--sl-color-backdrop-overlay);
+}
+
+html[data-folio-drawer] #starlight__sidebar:popover-open {
+  display: block !important;
+  visibility: visible !important;
+  inline-size: min(var(--sl-sidebar-width), 100vw);
+  max-inline-size: 100vw;
+  inset-block: var(--sl-nav-height) 0;
+  inset-inline: 0 auto;
+  margin: 0;
+  border-inline-end: 1px solid var(--sl-color-hairline);
+  border-radius: 0;
+  box-shadow: var(--sl-shadow-lg);
+  background: var(--sl-color-bg);
+  overflow-y: auto;
+}
+
+.folio-drawer-toggle {
+  display: none;
+}
+
+@media (min-width: 50rem) {
+  html[data-has-sidebar][data-folio-drawer] .folio-drawer-toggle {
+    display: grid;
+  }
+}
+
+/* ===== Declarative Reader Preferences (computed by lib/reader-prefs.ts) ===== */
+
+/* Header area visibility */
+html:is([data-folio-header="hide-title"], [data-folio-header="hide-both"])
+  .content-panel:has(> .sl-container > h1#_top)
+  > .sl-container
+  > :is(h1#_top, .folio-doc-desc, .folio-doc-meta-row) {
+  display: none !important;
+}
+
+html:is([data-folio-header="hide-cover"], [data-folio-header="hide-both"]) [data-folio-cover] {
+  display: none !important;
+}
+
+html:is([data-folio-header="hide-title"], [data-folio-header="hide-both"])
+  .content-panel:has(> .sl-container > h1#_top):not(:has([data-folio-cover])) {
+  display: none !important;
+}
+
+html:is([data-folio-header="hide-title"], [data-folio-header="hide-both"])
+  .content-panel:has(> .sl-container > h1#_top):not(:has([data-folio-cover]))
+  + .content-panel {
+  border-top: 0;
+}
+
+html[data-folio-header="hide-title"] .content-panel:has(> .sl-container > [data-folio-cover]) {
+  padding-block-end: 0;
+}
+
+/* Column ghosting and reclamation */
+@media (min-width: 50rem) {
+  html[data-folio-ghost~="left"] .sidebar-pane {
+    visibility: hidden;
+  }
+
+  html[data-folio-ghost~="right"] .right-sidebar-container {
+    visibility: hidden;
+  }
+
+  html:not([data-folio-columns~="left"]):not([data-folio-ghost~="left"]) .sidebar-pane {
+    display: none !important;
+  }
+
+  html:not([data-folio-columns~="right"]):not([data-folio-ghost~="right"])
+    .right-sidebar-container {
+    display: none !important;
+  }
+
+  html:not([data-folio-columns~="left"]):not([data-folio-ghost~="left"]) {
+    --sl-content-inline-start: 0px;
+  }
+}
+
+/* Content width presets */
+@media (min-width: 50rem) {
+  html:is([data-folio-width="wide"], [data-folio-width="full"]) .main-pane {
+    max-width: 100%;
+    margin-inline: auto !important;
+  }
+
+  html[data-folio-width="wide"] .main-pane {
+    width: var(--folio-w-wide) !important;
+  }
+
+  html[data-folio-width="full"] .main-pane {
+    width: var(--folio-w-full) !important;
+  }
+
+  html:is([data-folio-width="wide"], [data-folio-width="full"]) .sl-container {
+    max-width: none;
+  }
+}
+
+/* Header TOC pill suppression when TOC column is disabled or promoted */
+html:is([data-folio-layout="no-toc"], [data-folio-layout="clean"]) .folio-htoc {
+  display: none !important;
+}
+
+@media (min-width: 50rem) and (max-width: 71.99rem) {
+  html[data-folio-layout="no-nav"] .folio-htoc {
+    display: none !important;
+  }
+}
+
+html:is([data-folio-layout="no-toc"], [data-folio-layout="clean"], [data-folio-layout="no-nav"])
+  .folio-swap-title {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+
+/* Tablet no-nav promotes right-column TOC */
+@media (min-width: 50rem) and (max-width: 71.99rem) {
+  html[data-folio-layout="no-nav"] .main-frame {
+    padding-inline-end: 15rem;
+  }
+
+  html[data-folio-layout="no-nav"] .right-sidebar-container {
+    display: block !important;
+    width: 15rem;
+    visibility: visible !important;
+  }
+
+  html[data-folio-layout="no-nav"] .right-sidebar-panel {
+    display: block !important;
+  }
+
+  html[data-folio-layout="no-nav"] .right-sidebar {
+    position: fixed;
+    inset-block: var(--sl-nav-height) 0;
+    inset-inline-end: 0;
+    width: 15rem;
+    padding: 1rem 0.75rem;
+    overflow-y: auto;
+    border-inline-start: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+  }
+}
+
+/* Hide TOC on locked full-page encrypted docs until unlocked */
+html:has([data-folio-encrypted-page]):not(.content-unlocked) .right-sidebar-panel,
+html:has([data-folio-encrypted-page]):not(.content-unlocked) #starlight__mobile-toc {
+  visibility: hidden;
+  pointer-events: none;
+}

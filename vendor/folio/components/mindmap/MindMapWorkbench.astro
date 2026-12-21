@@ -1,0 +1,383 @@
+---
+import { iconHref } from "../../assets/icons/index.js";
+import { STRUCTURE_OPTIONS, THEME_OPTIONS } from "../../lib/mindmap/types.js";
+import SelectDropdown from "../kit/SelectDropdown.astro";
+
+interface Props {
+  lang?: string;
+  basePath?: string;
+  siteTitle?: string;
+}
+
+const lang = (Astro.props.lang ?? "en").toLowerCase();
+const basePath = (Astro.props.basePath ?? "/mindmap").replace(/\/+$/, "") || "/mindmap";
+const siteTitle = Astro.props.siteTitle ?? "Starlight Folio";
+const isZh = lang.startsWith("zh");
+const tr = (zh: string, en: string) => (isZh ? zh : en);
+
+const structureDropdownOptions = STRUCTURE_OPTIONS.map(o => ({
+  value: o.value,
+  label: isZh ? o.label : o.enLabel,
+}));
+
+const themeDropdownOptions = THEME_OPTIONS.map(o => ({
+  value: o.value,
+  label: isZh ? o.label : o.enLabel,
+}));
+---
+
+<div
+  class="folio-mm-workbench not-content"
+  data-mm-workbench
+  data-mm-base-path={basePath}
+  data-mm-site-title={siteTitle}
+>
+  <header
+    class="folio-mm-wb-bar"
+    role="toolbar"
+    aria-label={tr("思维导图编辑器工具栏", "Mind Map Editor Toolbar")}
+  >
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="back"
+        title={tr("返回上一页", "Back")}
+        aria-label={tr("返回", "Back")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("chevron-left")}></use>
+        </svg>
+      </button>
+      <span class="folio-mm-wb-title" data-mm-wb="title">
+        {tr("思维导图工作台", "Mind Map Workbench")}
+      </span>
+    </div>
+
+    <span class="folio-mm-tb-sep" aria-hidden="true"></span>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="import"
+        title={tr(
+          "导入 JSON / Markdown / XMind / FreeMind / MMAP / OPML / draw.io",
+          "Import JSON / Markdown / XMind / FreeMind / MMAP / OPML / draw.io"
+        )}
+        aria-label={tr("导入导图文件", "Import file")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-upload")}></use>
+        </svg>
+      </button>
+      <input
+        type="file"
+        data-mm-wb="importInput"
+        accept=".json,.md,.markdown,.xmind,.mm,.mmap,.opml,.drawio,.xml"
+        hidden
+      />
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="reset"
+        title={tr("新建 / 重置示例", "New / Reset")}
+        aria-label={tr("新建或重置示例", "New or reset")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-reset")}></use>
+        </svg>
+      </button>
+    </div>
+
+    <span class="folio-mm-tb-sep" aria-hidden="true"></span>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="undo"
+        title={tr("撤销 (Ctrl+Z)", "Undo (Ctrl+Z)")}
+        aria-label={tr("撤销", "Undo")}
+        disabled
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-undo")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="redo"
+        title={tr("重做 (Ctrl+Y)", "Redo (Ctrl+Y)")}
+        aria-label={tr("重做", "Redo")}
+        disabled
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-redo")}></use>
+        </svg>
+      </button>
+    </div>
+
+    <span class="folio-mm-tb-sep" aria-hidden="true"></span>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addChild"
+        title={tr("添加子节点 (Tab)", "Add child (Tab)")}
+        aria-label={tr("添加子节点", "Add child")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-add-child")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addSibling"
+        title={tr("添加同级节点 (Enter)", "Add sibling (Enter)")}
+        aria-label={tr("添加同级节点", "Add sibling")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-add-sibling")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addFloating"
+        title={tr("添加自由节点", "Add floating node")}
+        aria-label={tr("添加自由节点", "Add floating node")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-floating")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addRelation"
+        title={tr("添加关联线", "Add relation")}
+        aria-label={tr("添加关联线", "Add relation")}
+        aria-pressed="false"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-relation")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addSummary"
+        title={tr("添加概要", "Add summary")}
+        aria-label={tr("添加概要", "Add summary")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-summary")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="addBoundary"
+        title={tr("添加外框", "Add boundary")}
+        aria-label={tr("添加外框", "Add boundary")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-boundary")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon folio-mm-btn--danger"
+        data-mm-wb="delete"
+        title={tr("删除选中节点 (Delete)", "Delete selected (Delete)")}
+        aria-label={tr("删除选中节点", "Delete selected")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-delete")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="multiSelect"
+        title={tr("多选框选模式（移动端友好）", "Marquee multi-select")}
+        aria-label={tr("多选模式", "Multi-select mode")}
+        aria-pressed="false"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-multiselect")}></use>
+        </svg>
+      </button>
+    </div>
+
+    <span class="folio-mm-tb-sep" aria-hidden="true"></span>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="viewMenuBtn"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        title={tr("展开层级与大纲视图", "Expand levels & outline")}
+        aria-label={tr("展开层级与大纲视图", "Expand levels & outline")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("sitemap")}></use>
+        </svg>
+      </button>
+      <div class="folio-mm-select-wrap folio-mm-select-wrap--structure folio-mm-select-wrap--icon">
+        <SelectDropdown
+          compact
+          icon="mm-structure"
+          ariaLabel={tr("导图结构", "Structure")}
+          value="mindmap"
+          options={structureDropdownOptions}
+          attrs={{ "data-mm-wb": "structure" }}
+        />
+      </div>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="dirToggle"
+        title={tr("切换方向", "Flip direction")}
+        aria-label={tr("切换方向", "Flip direction")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("swap-horizontal")}></use>
+        </svg>
+      </button>
+    </div>
+
+    <div class="folio-mm-tb-spacer"></div>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="searchBtn"
+        aria-pressed="false"
+        title={tr("查找与替换 (Ctrl+F)", "Find & replace (Ctrl+F)")}
+        aria-label={tr("查找与替换", "Find & replace")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("search")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="inspectorBtn"
+        aria-pressed="false"
+        title={tr("样式与属性面板", "Inspector panel")}
+        aria-label={tr("样式与属性面板", "Inspector panel")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-edit")}></use>
+        </svg>
+      </button>
+    </div>
+
+    <span class="folio-mm-tb-sep" aria-hidden="true"></span>
+
+    <div class="folio-mm-tb-group">
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="zoomOut"
+        title={tr("缩小", "Zoom out")}
+        aria-label={tr("缩小", "Zoom out")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-zoom-out")}></use>
+        </svg>
+      </button>
+      <span class="folio-mm-zoom-label" data-mm-wb="zoomLabel">100%</span>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="zoomIn"
+        title={tr("放大", "Zoom in")}
+        aria-label={tr("放大", "Zoom in")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-zoom-in")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="fit"
+        title={tr("适应画布", "Fit canvas")}
+        aria-label={tr("适应画布", "Fit canvas")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("mm-fit")}></use>
+        </svg>
+      </button>
+      <div class="folio-mm-select-wrap folio-mm-select-wrap--theme folio-mm-select-wrap--icon">
+        <SelectDropdown
+          compact
+          icon="palette"
+          align="end"
+          ariaLabel={tr("导图主题", "Theme")}
+          value="auto"
+          options={themeDropdownOptions}
+          attrs={{ "data-mm-wb": "theme" }}
+        />
+      </div>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="shortcuts"
+        title={tr("快捷键说明 (?)", "Shortcuts (?)")}
+        aria-label={tr("快捷键说明", "Shortcuts")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("keyboard")}></use>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="folio-mm-btn folio-mm-btn--icon"
+        data-mm-wb="exportBtn"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        title={tr("导出导图", "Export")}
+        aria-label={tr("导出导图", "Export")}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <use href={iconHref("download")}></use>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="folio-mm-main">
+    <aside class="folio-mm-outliner" data-mm-wb="outliner" hidden></aside>
+    <div class="folio-mm-stage" data-mm-wb="stage" tabindex="0">
+      <div class="folio-mm-canvas" data-mm-wb="canvas">
+        <svg data-mm-wb="svg"></svg>
+      </div>
+      <div class="folio-mm-toast" data-mm-wb="toast" hidden></div>
+    </div>
+    <aside class="folio-mm-inspector" data-mm-wb="inspector" hidden></aside>
+  </div>
+
+  <div class="folio-mm-menu" role="menu" data-mm-wb="viewMenu" hidden></div>
+  <div class="folio-mm-menu" role="menu" data-mm-wb="exportMenu" hidden></div>
+</div>
+
+<script>
+  import { initMindMapWorkbench } from "../../lib/mindmap/editor.js";
+
+  const boot = () => {
+    void initMindMapWorkbench();
+  };
+  boot();
+  document.addEventListener("astro:page-load", boot);
+</script>

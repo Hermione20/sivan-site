@@ -1,0 +1,100 @@
+---
+import { processSteps } from "./steps-processor";
+
+const content = await Astro.slots.render("default");
+const { html } = processSteps(content);
+---
+
+<Fragment set:html={html} />
+
+<style is:global>
+  @layer starlight.components {
+    .sl-steps {
+      --bullet-size: 1.5rem;
+      --bullet-gap-x: 1rem;
+      --bullet-gap-y: 1rem;
+
+      list-style: none;
+      counter-reset: steps-counter var(--sl-steps-start, 0);
+      padding-inline-start: 0;
+    }
+
+    .sl-steps > li {
+      counter-increment: steps-counter;
+      position: relative;
+      padding-inline-start: calc(var(--bullet-size) + var(--bullet-gap-x));
+      padding-bottom: var(--bullet-gap-y);
+      min-height: calc(var(--bullet-size) + var(--bullet-gap-y));
+      margin-top: 0;
+    }
+
+    .sl-steps > li:last-child {
+      padding-bottom: 0;
+      min-height: var(--bullet-size);
+    }
+
+    /* Custom list marker element. */
+    .sl-steps > li::before {
+      content: counter(steps-counter);
+      position: absolute;
+      top: 0;
+      inset-inline-start: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      width: var(--bullet-size);
+      height: var(--bullet-size);
+      box-sizing: border-box;
+
+      font-size: var(--sl-text-xs);
+      font-weight: 600;
+      line-height: 1;
+      color: var(--sl-color-white);
+      background-color: var(--sl-color-gray-6);
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: 99rem;
+    }
+
+    /* Vertical guideline linking adjacent step numbers (center of bullet -> top of next step). */
+    .sl-steps > li:not(:last-child)::after {
+      --guide-width: 1px;
+      content: "";
+      position: absolute;
+      top: calc(var(--bullet-size) / 2);
+      bottom: 0;
+      inset-inline-start: calc((var(--bullet-size) - var(--guide-width)) / 2);
+      z-index: 0;
+      width: 0;
+      border-inline-start: var(--guide-width) solid var(--sl-color-hairline-light);
+    }
+
+    .sl-steps > li:last-child::after {
+      content: none;
+      display: none;
+    }
+  }
+
+  @layer starlight.content {
+    /* Adjust first item inside a step so that it aligns vertically with the number
+			even if using a larger font size (e.g. a heading) */
+    .sl-steps > li > :first-child {
+      /*
+		The `lh` unit is not yet supported by all browsers in our support matrix
+		— see https://caniuse.com/mdn-css_types_length_lh
+		In unsupported browsers we approximate this using our known line-heights.
+		*/
+      --lh: calc(1em * var(--sl-line-height));
+      --shift-y: calc(0.5 * (var(--bullet-size) - var(--lh)));
+      transform: translateY(var(--shift-y));
+      margin-bottom: var(--shift-y);
+    }
+    .sl-steps > li > :first-child:where(h1, h2, h3, h4, h5, h6) {
+      --lh: calc(1em * var(--sl-line-height-headings));
+    }
+    @supports (--prop: 1lh) {
+      .sl-steps > li > :first-child {
+        --lh: 1lh;
+      }
+    }
+  }
+</style>

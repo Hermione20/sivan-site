@@ -1,0 +1,65 @@
+---
+import { folioT } from "../../i18n/index.js";
+import { encryptProtectedContent } from "../../lib/kit/protected-content.js";
+import { encryptedGate, type EncryptedGateLabels } from "../../lib/kit/encrypted.js";
+
+interface Props {
+  password?: string;
+  scope?: string;
+  hint?: string;
+  /** True when wrapping the entire page via frontmatter `contentPassword` (hides TOC until unlocked). */
+  pageGate?: boolean;
+  labels?: Partial<EncryptedGateLabels>;
+}
+
+const {
+  password: passwordProp,
+  scope: scopeProp,
+  hint,
+  pageGate = false,
+  labels: userLabels,
+} = Astro.props;
+
+let entry: { id?: string; data?: Record<string, unknown> } | undefined;
+try {
+  entry = (
+    Astro.locals as { starlightRoute?: { entry?: { id?: string; data?: Record<string, unknown> } } }
+  ).starlightRoute?.entry;
+} catch {
+  entry = undefined;
+}
+
+const fmPassword =
+  typeof entry?.data?.contentPassword === "string" ? entry.data.contentPassword : undefined;
+const password = passwordProp ?? fmPassword;
+const scope = scopeProp ?? `page:${entry?.id ?? "unknown"}`;
+
+if (!password || password.trim().length === 0) {
+  throw new Error("EncryptedContent requires a password prop or front matter contentPassword");
+}
+
+const labels: EncryptedGateLabels = {
+  title: userLabels?.title ?? folioT(Astro.locals, "folio.kit.encryptedTitle"),
+  description: userLabels?.description ?? folioT(Astro.locals, "folio.kit.encryptedDesc"),
+  placeholder: userLabels?.placeholder ?? folioT(Astro.locals, "folio.kit.encryptedPlaceholder"),
+  unlock: userLabels?.unlock ?? folioT(Astro.locals, "folio.kit.encryptedUnlock"),
+  showPassword: userLabels?.showPassword ?? folioT(Astro.locals, "folio.kit.encryptedShow"),
+  hidePassword: userLabels?.hidePassword ?? folioT(Astro.locals, "folio.kit.encryptedHide"),
+  errorMessage: userLabels?.errorMessage ?? folioT(Astro.locals, "folio.kit.encryptedError"),
+};
+
+const rawHtml = await Astro.slots.render("default");
+const payload = await encryptProtectedContent(rawHtml, password, scope, "text/html");
+const payloadJson = JSON.stringify(payload).replaceAll("<", "\\u003c");
+---
+
+<div
+  class="folio-encrypted not-content"
+  data-folio-encrypted
+  data-folio-encrypted-page={pageGate ? "" : undefined}
+  data-folio-encrypted-scope={scope}
+>
+  <script type="application/json" data-folio-encrypted-payload set:html={payloadJson} />
+  <Fragment set:html={encryptedGate({ hint, labels })} />
+  <div class="folio-encrypted-content folio-prose-slot" data-folio-encrypted-content hidden></div>
+</div>

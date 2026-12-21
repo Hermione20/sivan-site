@@ -1,0 +1,36 @@
+---
+import folioConfig from "virtual:starlight-theme-folio/config";
+import FullscreenShell from "../components/FullscreenShell.astro";
+import MindMapWorkbench from "../components/mindmap/MindMapWorkbench.astro";
+import { isZhLang, normalizeBaseUrl, resolveLocaleFromPath } from "../lib/locale.js";
+import "../styles/mindmap.css";
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromPath(Astro.url.pathname, folioConfig.site, baseUrl);
+const isZh = isZhLang(localeCtx.lang);
+const siteTitle =
+  (localeCtx.prefix && folioConfig.site.titleByLocale[localeCtx.prefix]) ||
+  folioConfig.site.titleByLocale[localeCtx.lang] ||
+  folioConfig.site.title ||
+  "Starlight Folio";
+
+const pageTitle = isZh ? `思维导图工作台 | ${siteTitle}` : `Mind Map Workbench | ${siteTitle}`;
+const pageDescription = isZh
+  ? `${siteTitle} 全屏思维导图编辑器与查看器：支持 14 种布局结构、主题切换、双向大纲联动、统一水印与多格式高保真导入导出。`
+  : `${siteTitle} fullscreen SVG Mind Map editor and viewer: 14 layout structures, theme presets, live bi-directional outliner, unified watermark, and high-fidelity multi-format import/export.`;
+const workbenchBasePath = (folioConfig.mindmap ? folioConfig.mindmap.basePath : "/mindmap").replace(
+  /\/+$/,
+  ""
+);
+const localizedWorkbenchPath = `${baseUrl}${localeCtx.prefix ? `/${localeCtx.prefix}` : ""}${workbenchBasePath}`;
+---
+
+<FullscreenShell
+  title={pageTitle}
+  description={pageDescription}
+  lang={localeCtx.lang}
+  dir={localeCtx.dir}
+  math={true}
+>
+  <MindMapWorkbench lang={localeCtx.lang} basePath={localizedWorkbenchPath} siteTitle={siteTitle} />
+</FullscreenShell>

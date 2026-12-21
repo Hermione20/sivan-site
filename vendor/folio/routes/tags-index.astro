@@ -1,0 +1,156 @@
+---
+import { getCollection } from "astro:content";
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { getFolioLabels } from "../i18n/index.js";
+import { toTransitionName } from "../lib/categories.js";
+import { localizePath, normalizeBaseUrl, resolveLocaleFromAstro } from "../lib/locale.js";
+import { collectTagBuckets, filterDocsForFeed, type ArchiveTagDoc } from "../lib/tags.js";
+
+const tagsCfg = folioConfig.tags;
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const lang = localeCtx.lang;
+const labels = getFolioLabels(lang);
+
+const rawBasePath = tagsCfg ? tagsCfg.basePath : "/tags";
+const basePath = localizePath(rawBasePath, localeCtx, folioConfig.site, baseUrl).replace(
+  /\/+$/,
+  ""
+);
+
+const docs = filterDocsForFeed((await getCollection("docs")) as ArchiveTagDoc[], {
+  localeCode: localeCtx.code,
+  site: folioConfig.site,
+  contentPrefix: tagsCfg ? tagsCfg.contentPrefix : "",
+  skipTopLevel: tagsCfg ? tagsCfg.skipTopLevel : [],
+});
+
+const buckets = collectTagBuckets(docs, lang);
+const pageTitle = labels["folio.tags.title"];
+const pageDesc = labels["folio.tags.description"].replace("{count}", String(buckets.length));
+const pageLead = labels["folio.tags.lead"].replace("{count}", String(buckets.length));
+const currentTransition = toTransitionName(Astro.url.pathname);
+
+const morphOwner = new Set<string>([currentTransition]);
+const morphForHref = (href: string): string | undefined => {
+  const key = toTransitionName(href);
+  if (morphOwner.has(key)) return undefined;
+  morphOwner.add(key);
+  return key;
+};
+---
+
+<StarlightPage
+  lang={localeCtx.lang}
+  dir={localeCtx.dir}
+  frontmatter={{
+    template: "splash",
+    title: pageTitle,
+    description: pageDesc,
+    pagefind: false,
+  }}
+>
+  <div class="folio-tags-shell not-content" data-pagefind-ignore>
+    <h1 class="folio-page-h1" transition:name={currentTransition} transition:animate="initial">
+      {pageTitle}
+    </h1>
+    <p class="folio-page-lead">{buckets.length > 0 ? pageLead : labels["folio.tags.empty"]}</p>
+
+    {
+      buckets.length > 0 && (
+        <ul class="folio-tag-list">
+          {buckets.map(bucket => {
+            const href = `${basePath}/${bucket.slug}`;
+            const vt = morphForHref(href);
+            return (
+              <li>
+                <a
+                  class="folio-tag-pill"
+                  href={href}
+                  transition:name={vt}
+                  transition:animate={vt ? "initial" : undefined}
+                >
+                  <span class="folio-tag-name">{bucket.tag}</span>
+                  <span class="folio-tag-count">{bucket.posts.length}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+  </div>
+</StarlightPage>
+
+<style>
+  .folio-page-h1 {
+    margin: 0 0 0.375rem !important;
+    font-size: var(--sl-text-h1);
+    line-height: var(--sl-line-height-headings);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .folio-page-lead {
+    margin: 0 0 1.5rem !important;
+    max-width: 44rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    line-height: 1.7;
+  }
+
+  .folio-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin: 0 !important;
+    padding: 0 0 0.625rem;
+    list-style: none;
+  }
+
+  .folio-tag-list li {
+    margin: 0 !important;
+  }
+
+  .folio-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.5rem 0.3rem 0.875rem;
+    border: 1px solid transparent;
+    border-radius: var(--folio-radius-full, 9999px);
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    text-decoration: none !important;
+    transition:
+      border-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .folio-tag-pill:hover,
+  .folio-tag-pill:focus-visible {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-tag-count {
+    min-width: 1.5rem;
+    padding: 0 0.4rem;
+    border-radius: var(--folio-radius-full, 9999px);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    font-weight: 400;
+    line-height: 1.6;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-tag-pill:hover .folio-tag-count,
+  .folio-tag-pill:focus-visible .folio-tag-count {
+    color: var(--sl-color-text-accent);
+  }
+</style>

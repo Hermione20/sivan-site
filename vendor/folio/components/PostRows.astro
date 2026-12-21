@@ -1,0 +1,304 @@
+---
+/**
+ * PostRows — Date-grouped 2-column bordered post list (aligned with BrushUp PostRows `9249a23`).
+ *
+ * Layout:
+ * - Desktop (`>=48rem`): sticky date column on the left with a vertical hairline divider
+ *   separating it from a 2-column post grid on the right; odd counts span the last row full-width.
+ * - Narrow (`<48rem`): sticky group date header bar above single-column post rows.
+ * - Includes intra-page duplicate `view-transition-name` guard (`65ee9a6`) so repeated
+ *   links or colliding headings never abort View Transitions.
+ */
+import Badge from "./kit/Badge.astro";
+import { collectDuplicateTransitionNames, toTransitionName } from "../lib/categories.js";
+
+export interface PostRowItem {
+  id: string;
+  href: string;
+  title: string;
+  description?: string;
+  pubDatetime?: Date | string;
+  categoryName?: string;
+}
+
+interface Props {
+  posts: PostRowItem[];
+  /** Show deepest category label above title (e.g. home / archive feeds). */
+  showCategory?: boolean;
+  /** Highlight the first item with an ink Badge (e.g. "Latest" / "最新"). */
+  latest?: boolean;
+  /** Show the 4-digit year beneath the month-day label (default `true`). */
+  showYear?: boolean;
+  latestLabel?: string;
+  undatedLabel?: string;
+  /** Attach shared-element View Transition names to titles. */
+  morph?: boolean;
+  /** Transition names already claimed on this page (e.g. page H1) to avoid collisions. */
+  skipMorph?: string[];
+  /** BCP-47 language tag used for month/day formatting. */
+  lang?: string;
+}
+
+const {
+  posts,
+  showCategory = false,
+  latest = false,
+  showYear = true,
+  latestLabel = "Latest",
+  undatedLabel = "Undated",
+  morph = false,
+  skipMorph = [],
+  lang = "en",
+} = Astro.props;
+
+const isZh = lang.toLowerCase().startsWith("zh");
+const firstId = posts[0]?.id;
+
+const dupInPosts = morph ? collectDuplicateTransitionNames(posts.map(p => p.href)) : [];
+const skipMorphSet = new Set([...skipMorph, ...dupInPosts]);
+const morphName = (href: string): string | undefined => {
+  if (!morph) return undefined;
+  const key = toTransitionName(href);
+  return skipMorphSet.has(key) ? undefined : key;
+};
+
+interface DayGroup {
+  key: string;
+  iso?: string;
+  md: string;
+  year: string;
+  items: PostRowItem[];
+}
+
+function parseDate(raw?: Date | string): Date | null {
+  if (!raw) return null;
+  const d = raw instanceof Date ? raw : new Date(raw);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+const groups: DayGroup[] = [];
+const byKey = new Map<string, DayGroup>();
+
+for (const post of posts) {
+  const d = parseDate(post.pubDatetime);
+  const key = d ? d.toISOString().slice(0, 10) : "__undated__";
+  let grp = byKey.get(key);
+  if (!grp) {
+    if (d) {
+      const m = d.getUTCMonth() + 1;
+      const day = d.getUTCDate();
+      const md = isZh
+        ? `${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+        : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      grp = { key, iso: key, md, year: String(d.getUTCFullYear()), items: [] };
+    } else {
+      grp = { key, md: undatedLabel, year: "", items: [] };
+    }
+    byKey.set(key, grp);
+    groups.push(grp);
+  }
+  grp.items.push(post);
+}
+---
+
+{
+  groups.length > 0 && (
+    <div class="folio-day-list not-content">
+      {groups.map(group => (
+        <section class="folio-day">
+          {group.iso ? (
+            <time class="folio-day-date" datetime={group.iso}>
+              <span class="folio-day-md">{group.md}</span>
+              {showYear && group.year && <span class="folio-day-year">{group.year}</span>}
+            </time>
+          ) : (
+            <div class="folio-day-date">
+              <span class="folio-day-md">{group.md}</span>
+            </div>
+          )}
+          <ul class="folio-day-posts">
+            {group.items.map(post => {
+              const isLatestItem = latest && post.id === firstId;
+              const titleMorph = morphName(post.href);
+              return (
+                <li class:list={["folio-day-post", { "is-latest": isLatestItem }]}>
+                  <a class="folio-day-link" href={post.href}>
+                    {showCategory && post.categoryName && (
+                      <span class="folio-day-cat">{post.categoryName}</span>
+                    )}
+                    <span
+                      class="folio-day-title"
+                      transition:name={titleMorph}
+                      transition:animate={titleMorph ? "initial" : undefined}
+                    >
+                      {isLatestItem && <Badge text={latestLabel} variant="ink" size="small" />}
+                      {post.title}
+                    </span>
+                    {post.description && <span class="folio-day-desc">{post.description}</span>}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+<style>
+  /* Use overflow: clip instead of hidden so position: sticky on .folio-day-date works cleanly */
+  .folio-day-list {
+    overflow: clip;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-xl, 16px);
+    background: var(--sl-color-bg);
+  }
+
+  .folio-day + .folio-day {
+    border-block-start: 1px solid var(--sl-color-hairline);
+  }
+
+  .folio-day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .folio-day-date {
+    position: sticky;
+    top: var(--sl-nav-height, 3.5rem);
+    z-index: 2;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.65rem 1.25rem;
+    border-block-end: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-bg);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folio-day-md {
+    font-size: var(--sl-text-base);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .folio-day-year {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-day-posts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 !important;
+    padding: 0;
+    list-style: none;
+  }
+
+  .folio-day-post {
+    margin: 0 !important;
+    min-inline-size: 0;
+  }
+
+  .folio-day-post + .folio-day-post {
+    border-block-start: 1px solid var(--sl-color-hairline);
+  }
+
+  .folio-day-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    height: 100%;
+    padding: 0.75rem 1.25rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    text-decoration: none !important;
+  }
+
+  .folio-day-link:hover,
+  .folio-day-link:focus-visible {
+    color: var(--sl-color-text-accent);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-day-cat {
+    font-size: var(--sl-text-xs);
+    line-height: 1.4;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-day-title {
+    overflow-wrap: anywhere;
+    font-size: var(--sl-text-base);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--sl-color-white);
+  }
+
+  .folio-day-link:hover .folio-day-title,
+  .folio-day-link:focus-visible .folio-day-title {
+    color: inherit;
+  }
+
+  .folio-day-title :global(.sl-badge.ink) {
+    margin-inline-end: 0.5rem;
+    vertical-align: 0.08em;
+  }
+
+  .folio-day-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: var(--sl-text-xs);
+    line-height: 1.7;
+    color: var(--sl-color-gray-3);
+  }
+
+  .is-latest .folio-day-title {
+    font-size: var(--sl-text-lg);
+  }
+
+  @media (min-width: 48rem) {
+    .folio-day {
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+    }
+
+    .folio-day-date {
+      flex-direction: column;
+      gap: 0.125rem;
+      align-self: start;
+      z-index: auto;
+      padding: 0.875rem 1rem 0.875rem 1.25rem;
+      border-block-end: 0;
+      background: transparent;
+    }
+
+    .folio-day-posts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-inline-start: 1px solid var(--sl-color-hairline);
+    }
+
+    .folio-day-post + .folio-day-post {
+      border-block-start: 0;
+    }
+
+    .folio-day-link {
+      padding: 0.875rem 1.25rem;
+    }
+
+    .folio-day-post:nth-child(odd):last-child {
+      grid-column: 1 / -1;
+    }
+
+    .folio-day-post:nth-child(even) {
+      border-inline-start: 1px solid var(--sl-color-hairline);
+    }
+
+    .folio-day-post:nth-child(n + 3) {
+      border-block-start: 1px solid var(--sl-color-hairline);
+    }
+  }
+</style>

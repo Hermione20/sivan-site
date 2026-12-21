@@ -1,0 +1,40 @@
+---
+import { getCollection } from "astro:content";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import TagDetailView from "../components/TagDetailView.astro";
+import { getLocaleContextByCode } from "../lib/locale.js";
+import { collectTagBuckets, filterDocsForFeed, type ArchiveTagDoc } from "../lib/tags.js";
+
+export async function getStaticPaths() {
+  const tagsCfg = folioConfig.tags;
+  if (!tagsCfg) return [];
+
+  const rootCode = folioConfig.site.defaultLocale || "root";
+  const rootCtx = getLocaleContextByCode(rootCode, folioConfig.site);
+  const docs = filterDocsForFeed((await getCollection("docs")) as ArchiveTagDoc[], {
+    localeCode: rootCtx.code,
+    site: folioConfig.site,
+    contentPrefix: tagsCfg.contentPrefix,
+    skipTopLevel: tagsCfg.skipTopLevel,
+  });
+
+  return collectTagBuckets(docs, rootCtx.lang).map(bucket => ({
+    params: { tag: bucket.slug },
+    props: {
+      localeCode: rootCtx.code,
+      tag: bucket.tag,
+      posts: bucket.posts,
+    },
+  }));
+}
+
+interface Props {
+  localeCode: string;
+  tag: string;
+  posts: ArchiveTagDoc[];
+}
+
+const { localeCode, tag, posts } = Astro.props;
+---
+
+<TagDetailView localeCode={localeCode} tag={tag} posts={posts} />

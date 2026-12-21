@@ -1,0 +1,169 @@
+---
+/**
+ * SelectDropdown — Starlight Folio unified custom dropdown component (zero native `<select>`).
+ *
+ * Paired with `starlight-theme-folio/lib/select-dropdown.ts`:
+ * - Read/write value via `data-value` or `getSelectValue` / `setSelectValue` / `setSelectOptions`.
+ * - Supports standard text trigger, compact sizing, full width, and self-contained icon-only mode (`icon`).
+ * - Active state uses the shared `.tab-glider` sliding indicator (`lib/sliding-indicator.ts`).
+ * - Fixed-position menu clamps to viewport, flips upward smoothly, and coordinates with `PopoverManager`.
+ */
+import { iconHref, type FolioIconName } from "../../assets/icons/index.js";
+
+export interface DropdownOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+  hidden?: boolean;
+}
+
+interface Props {
+  options?: DropdownOption[];
+  value?: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  ariaLabelledby?: string;
+  align?: "start" | "end";
+  compact?: boolean;
+  fullWidth?: boolean;
+  /** Render a square icon-only trigger button whose `title` stays synced with the active option. */
+  icon?: FolioIconName;
+  disabled?: boolean;
+  id?: string;
+  class?: string;
+  attrs?: Record<string, string | number | boolean | undefined>;
+}
+
+const {
+  options = [],
+  value,
+  placeholder = "",
+  ariaLabel,
+  ariaLabelledby,
+  align = "start",
+  compact = false,
+  fullWidth = false,
+  icon,
+  disabled = false,
+  id,
+  class: className = "",
+  attrs = {},
+} = Astro.props;
+
+const firstAvailable = options.find(opt => !opt.hidden && !opt.disabled) ?? options[0];
+const initialValue = value !== undefined ? value : (firstAvailable?.value ?? "");
+const selectedOption = options.find(opt => opt.value === initialValue) ?? firstAvailable;
+const initialLabel = selectedOption ? selectedOption.label : placeholder;
+const initialTitle = icon
+  ? ariaLabel && initialLabel
+    ? `${ariaLabel}: ${initialLabel}`
+    : initialLabel || ariaLabel || undefined
+  : undefined;
+---
+
+<div
+  id={id}
+  class:list={[
+    "folio-select",
+    "not-content",
+    compact && "folio-select--compact",
+    fullWidth && "folio-select--full",
+    icon && "folio-select--icon-only",
+    className,
+  ]}
+  data-folio-select=""
+  data-value={initialValue}
+  data-placeholder={placeholder || undefined}
+  data-icon-only={icon ? "true" : undefined}
+  data-title-prefix={icon && ariaLabel ? ariaLabel : undefined}
+  data-disabled={disabled ? "true" : undefined}
+  {...attrs}
+>
+  <button
+    type="button"
+    class="folio-select__trigger"
+    data-folio-select-trigger=""
+    aria-haspopup="listbox"
+    aria-expanded="false"
+    aria-label={ariaLabel}
+    aria-labelledby={ariaLabelledby}
+    title={initialTitle}
+    disabled={disabled}
+  >
+    {
+      icon && (
+        <svg
+          class="folio-select__icon"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <use href={iconHref(icon)} />
+        </svg>
+      )
+    }
+    <span class="folio-select__label" data-folio-select-label="">
+      {initialLabel}
+    </span>
+    <svg
+      class="folio-select__caret"
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <use href={iconHref("chevron-down")}></use>
+    </svg>
+  </button>
+
+  <ul
+    class="folio-select__menu"
+    role="listbox"
+    data-folio-select-menu=""
+    data-folio-popover=""
+    data-sliding-tabs=""
+    data-glider-active='[aria-selected="true"]'
+    data-align={align}
+    hidden
+  >
+    {
+      options.map(opt => {
+        const isSelected = opt.value === initialValue;
+        return (
+          <li hidden={opt.hidden || undefined}>
+            <button
+              type="button"
+              class="folio-select__option"
+              role="option"
+              data-value={opt.value}
+              aria-selected={isSelected ? "true" : "false"}
+              disabled={opt.disabled || undefined}
+              hidden={opt.hidden || undefined}
+            >
+              <span class="folio-select__option-text">{opt.label}</span>
+            </button>
+          </li>
+        );
+      })
+    }
+  </ul>
+</div>
+
+<script>
+  import { initFolioSelects } from "../../lib/select-dropdown.js";
+
+  const boot = () => initFolioSelects();
+  document.addEventListener("astro:page-load", boot);
+  boot();
+</script>

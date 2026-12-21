@@ -1,0 +1,208 @@
+---
+import { getCollection } from "astro:content";
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import CategoryCard from "../components/CategoryCard.astro";
+import { getFolioLabels } from "../i18n/index.js";
+import {
+  localizePath,
+  normalizeBaseUrl,
+  resolveLocaleFromAstro,
+  resolveLocaleFromDocId,
+} from "../lib/locale.js";
+import {
+  collectDuplicateTransitionNames,
+  getTopLevelCategories,
+  isAncestorOrSelf,
+  resolveCategoryFromId,
+  resolveCategoryName,
+  slugifySegment,
+} from "../lib/categories.js";
+
+const catConfig = folioConfig.categories;
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const lang = localeCtx.lang;
+const labels = getFolioLabels(lang);
+
+const rawBasePath = catConfig ? catConfig.basePath : "/categories";
+const basePath = localizePath(rawBasePath, localeCtx, folioConfig.site, baseUrl).replace(
+  /\/+$/,
+  ""
+);
+const contentPrefix = catConfig ? catConfig.contentPrefix : "";
+const skip = new Set(catConfig ? catConfig.skipTopLevel : []);
+const tree = catConfig ? catConfig.tree : [];
+
+type CategoryDoc = {
+  id: string;
+  data: {
+    title: string;
+    draft?: boolean;
+    unlisted?: boolean;
+    template?: string;
+    pubDatetime?: Date | string;
+  };
+};
+
+const pubTime = (raw?: Date | string): number => {
+  if (!raw) return 0;
+  const t = raw instanceof Date ? raw.getTime() : Date.parse(String(raw));
+  return Number.isFinite(t) ? t : 0;
+};
+
+const allDocs = ((await getCollection("docs")) as CategoryDoc[])
+  .filter(entry => {
+    const data = entry.data;
+    if (data.draft === true || data.unlisted === true || data.template === "splash") return false;
+    const { locale, strippedId } = resolveLocaleFromDocId(entry.id, folioConfig.site);
+    if (locale.code !== localeCtx.code) return false;
+    if (!strippedId || strippedId === "index") return false;
+    if (contentPrefix && !strippedId.startsWith(`${contentPrefix}/`)) return false;
+    const first = strippedId.split("/")[0] ?? "";
+    if (skip.has(first)) return false;
+    return true;
+  })
+  .sort((a, b) => pubTime(b.data.pubDatetime) - pubTime(a.data.pubDatetime));
+
+const topCats = getTopLevelCategories(tree);
+const cards = topCats
+  .map(cat => {
+    const matching = allDocs.filter(doc => {
+      const { strippedId } = resolveLocaleFromDocId(doc.id, folioConfig.site);
+      return isAncestorOrSelf(
+        cat.path,
+        resolveCategoryFromId(tree, strippedId, contentPrefix).path
+      );
+    });
+    const subcats = cat.children
+      .map(child => {
+        const subPath = `${cat.path}/${slugifySegment(child.path)}`;
+        const count = allDocs.filter(doc => {
+          const { strippedId } = resolveLocaleFromDocId(doc.id, folioConfig.site);
+          return isAncestorOrSelf(
+            subPath,
+            resolveCategoryFromId(tree, strippedId, contentPrefix).path
+          );
+        }).length;
+        return {
+          name: resolveCategoryName(child, lang),
+          href: `${basePath}/${subPath}`,
+          count,
+        };
+      })
+      .filter(s => s.count > 0);
+
+    return {
+      name: resolveCategoryName(cat, lang),
+      href: `${basePath}/${cat.path}`,
+      totalCount: matching.length,
+      subcats,
+      posts: matching.map(doc => ({
+        href: `${baseUrl}/${doc.id.replace(/\/index$/, "")}`,
+        title: doc.data.title,
+      })),
+      subcatsCountLabel: labels["folio.categories.subcatsCount"].replace(
+        "{count}",
+        String(subcats.length)
+      ),
+      pagesCountLabel: labels["folio.categories.pagesCount"].replace(
+        "{count}",
+        String(matching.length)
+      ),
+    };
+  })
+  .filter(card => card.totalCount > 0);
+
+const duplicateCardMorphs = collectDuplicateTransitionNames(
+  cards.flatMap(card => [
+    card.href,
+    ...(card.subcats.length > 0
+      ? card.subcats.slice(0, 8).map(s => s.href)
+      : card.posts.slice(0, 4).map(p => p.href)),
+  ])
+);
+---
+
+<StarlightPage
+  lang={localeCtx.lang}
+  dir={localeCtx.dir}
+  frontmatter={{
+    template: "splash",
+    title: labels["folio.categories.title"],
+    description: labels["folio.categories.description"],
+    pagefind: false,
+  }}
+>
+  <div class="folio-cats-shell not-content" data-pagefind-ignore>
+    <header class="folio-cats-header">
+      <h1 class="folio-cats-title">{labels["folio.categories.title"]}</h1>
+      <p class="folio-cats-desc">{labels["folio.categories.description"]}</p>
+    </header>
+
+    <div class="folio-cats-grid">
+      {
+        cards.map(card => (
+          <CategoryCard
+            name={card.name}
+            href={card.href}
+            totalCount={card.totalCount}
+            subcats={card.subcats}
+            posts={card.posts}
+            subcatsCountLabel={card.subcatsCountLabel}
+            pagesCountLabel={card.pagesCountLabel}
+            browseLabel={labels["folio.categories.browseAll"]}
+            skipMorph={duplicateCardMorphs}
+          />
+        ))
+      }
+    </div>
+  </div>
+</StarlightPage>
+
+<style>
+  .folio-cats-header {
+    margin-block-end: 1.5rem;
+  }
+
+  .folio-cats-title {
+    margin: 0 0 0.35rem !important;
+    font-size: var(--sl-text-h1);
+    line-height: var(--sl-line-height-headings);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .folio-cats-desc {
+    margin: 0 !important;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-cats-grid {
+    column-count: 1;
+    column-gap: 1rem;
+    padding: 2px 2px 1rem;
+    margin-inline: -2px;
+  }
+
+  .folio-cats-grid > :global(*) {
+    inline-size: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    margin-block-end: 1rem;
+  }
+
+  @media (min-width: 40rem) {
+    .folio-cats-grid {
+      column-count: 2;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .folio-cats-grid {
+      column-count: 3;
+    }
+  }
+</style>

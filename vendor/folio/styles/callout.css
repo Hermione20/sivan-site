@@ -1,0 +1,122 @@
+/* ==========================================================================
+   Starlight Folio — Unified CelestPlume Callout Stylesheet
+
+   Shared single source of truth imported by both `doc-prose.css` (screen)
+   and `print.css` (standalone `/print/[...slug]` shell).
+   ========================================================================== */
+
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside {
+  --folio-callout-color: var(--sl-color-blue, #3d9ac2);
+  --folio-callout-low: var(--sl-color-blue-low, #e5f4fa);
+  --folio-callout-high: var(--sl-color-blue-high, #115370);
+  position: relative;
+  margin-block: 0.9rem;
+  padding-block: 0.72rem;
+  padding-inline: 1.2rem 1rem;
+  border: 1px solid
+    color-mix(in srgb, var(--folio-callout-color) 24%, var(--sl-color-gray-5, #dcd9d0));
+  border-inline-start-width: 1px;
+  border-radius: var(--folio-radius-md, 8px);
+  background: color-mix(in srgb, var(--folio-callout-low) 25%, var(--sl-color-bg, #ffffff));
+  color: var(--sl-color-gray-2, #45423b);
+  font-size: 0.94em;
+  line-height: 1.72;
+  box-shadow: none;
+  box-sizing: border-box;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Inset 2px rounded vertical accent bar */
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.72rem;
+  inset-inline-start: 0.52rem;
+  width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--folio-callout-color) 62%, transparent);
+}
+
+/* Semantic color variants */
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside--note {
+  --folio-callout-color: var(--sl-color-blue, #3d9ac2);
+  --folio-callout-low: var(--sl-color-blue-low, #e5f4fa);
+  --folio-callout-high: var(--sl-color-blue-high, #115370);
+  --sl-color-asides-text-accent: var(--folio-callout-high);
+  --sl-color-asides-border: var(--folio-callout-color);
+}
+
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside--tip {
+  --folio-callout-color: var(--sl-color-purple, #9d5ec4);
+  --folio-callout-low: var(--sl-color-purple-low, #f3ebf9);
+  --folio-callout-high: var(--sl-color-purple-high, #541d75);
+  --sl-color-asides-text-accent: var(--folio-callout-high);
+  --sl-color-asides-border: var(--folio-callout-color);
+}
+
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside--caution {
+  --folio-callout-color: var(--sl-color-orange, #c2851a);
+  --folio-callout-low: var(--sl-color-orange-low, #fff2e0);
+  --folio-callout-high: var(--sl-color-orange-high, #8a4805);
+  --sl-color-asides-text-accent: var(--folio-callout-high);
+  --sl-color-asides-border: var(--folio-callout-color);
+}
+
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside--danger {
+  --folio-callout-color: var(--sl-color-red, #d94168);
+  --folio-callout-low: var(--sl-color-red-low, #fde8ee);
+  --folio-callout-high: var(--sl-color-red-high, #7d1530);
+  --sl-color-asides-text-accent: var(--folio-callout-high);
+  --sl-color-asides-border: var(--folio-callout-color);
+}
+
+/* Title, icon, and body spacing */
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside .starlight-aside__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.25rem;
+  font-size: 0.94em;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--folio-callout-high);
+}
+
+:is(.sl-markdown-content, .print-doc-body) aside.starlight-aside .starlight-aside__icon {
+  flex-shrink: 0;
+  width: 1.08em;
+  height: 1.08em;
+  font-size: 1em;
+}
+
+:is(.sl-markdown-content, .print-doc-body)
+  aside.starlight-aside
+  .starlight-aside__title
+  + .starlight-aside__content {
+  margin-top: 0;
+}
+
+:is(.sl-markdown-content, .print-doc-body)
+  aside.starlight-aside
+  .starlight-aside__content
+  > :first-child {
+  margin-top: 0 !important;
+}
+
+:is(.sl-markdown-content, .print-doc-body)
+  aside.starlight-aside
+  .starlight-aside__content
+  > :last-child {
+  margin-bottom: 0 !important;
+}
+
+/* Ink-saving white paper fill in print while keeping border and inset accent bar */
+@media print {
+  :is(.sl-markdown-content, .print-doc-body) aside.starlight-aside {
+    background: #ffffff !important;
+    border-color: #b8b8b8 !important;
+  }
+}

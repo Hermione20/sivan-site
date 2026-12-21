@@ -1,0 +1,34 @@
+---
+// BilibiliCard — Docs Kit bilibiliCard() 的 Astro 异步包装。
+// 支持 BV号、av号、影视号（ep/ss）、课程号（cheese）。
+// 构建期抓取标题/简介/UP主，抓取失败退化为纯链接卡片。
+// 用法：<BilibiliCard bvid="BV1DN411r7co" /> 或 <BilibiliCard id="av170001" />
+import { bilibiliCard, fetchBilibiliVideo, parseBilibiliId } from "../../lib/kit/bilibili-card";
+
+interface Props {
+  /** Bilibili 视频 BV 号（兼容旧写法） */
+  bvid?: string;
+  /** Bilibili 视频/影视/课程 ID（BV / av / ep / ss / cheese） */
+  id?: string;
+  /** 分 P 编号（1 起，指向合集视频具体分 P） */
+  p?: number;
+  /** 链接打开方式 */
+  target?: string;
+  /** 布局：full 单行铺满 / center 单个居中（默认）/ half 一行两列（连续两个自动并排） */
+  layout?: "full" | "center" | "half";
+}
+
+const { bvid, id: rawId, p, target, layout } = Astro.props;
+const targetId = (rawId || bvid || "").trim();
+
+if (!targetId) {
+  throw new Error('[BilibiliCard] prop "bvid" or "id" is required');
+}
+
+const info = parseBilibiliId(targetId);
+const data = await fetchBilibiliVideo(info.id);
+---
+
+<div class:list={["kit-card-layout", "not-content", layout ?? "center"]}>
+  <Fragment set:html={bilibiliCard({ id: info.id, p: p ?? info.p, target }, data)} />
+</div>

@@ -1,0 +1,1099 @@
+---
+/**
+ * ReaderPrefs — reading settings popover (mounted beside ThemeSelect when `prefs: true`).
+ *
+ * Groups: Page layout, Content width (viewport-gated), Header area, Table display,
+ * Fonts (independent CJK + Latin fixed-positioned Folio `<SelectDropdown>` pickers),
+ * Font size, Paragraph spacing, and optional Default answers + Print table settings.
+ * Smooth open/close and FLIP height/position transitions are coordinated via `PopoverManager`.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import { FOLIO_CODE_THEMES } from "../lib/code-themes.js";
+import { resolveFontLabel } from "../lib/fonts.js";
+import { isZhLang } from "../lib/locale.js";
+import {
+  DEFAULT_FONT_IDX,
+  DEFAULT_GAP_IDX,
+  DEFAULT_PRINT_PAIRS,
+  FONT_PRESETS,
+  GAP_PRESETS,
+  presetTickLabel,
+} from "../lib/reader-prefs.js";
+import SelectDropdown from "./kit/SelectDropdown.astro";
+
+const lang = Astro.locals.starlightRoute?.lang;
+const isZh = isZhLang(lang);
+const title = folioT(Astro.locals, "folio.prefs.title");
+const showAnswers = folioConfig.answers;
+const cjkOptions = folioConfig.fonts.cjk.map(font => ({
+  value: font.id,
+  label: resolveFontLabel(font, lang),
+}));
+const latinOptions = folioConfig.fonts.latin.map(font => ({
+  value: font.id,
+  label: resolveFontLabel(font, lang),
+}));
+const codeThemeOptions = FOLIO_CODE_THEMES.map(theme => ({
+  value: theme.id,
+  label: isZh ? theme.labelZh : theme.label,
+}));
+---
+
+<div
+  class="folio-prefs not-content"
+  data-folio-prefs
+  data-default-cjk={folioConfig.fonts.default.cjk}
+  data-default-latin={folioConfig.fonts.default.latin}
+>
+  <button
+    type="button"
+    class="folio-prefs-trigger"
+    data-folio-prefs-toggle
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-label={title}
+    title={title}
+  >
+    <svg
+      class="folio-prefs-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <use href={iconHref("sliders")}></use>
+    </svg>
+  </button>
+
+  <div
+    class="folio-prefs-popover"
+    role="dialog"
+    hidden
+    data-folio-prefs-menu
+    data-folio-popover=""
+    aria-label={title}
+  >
+    <div class="folio-prefs-head">
+      <span class="folio-prefs-title">{title}</span>
+      <button
+        type="button"
+        class="folio-prefs-reset"
+        data-prefs-reset
+        title={folioT(Astro.locals, "folio.prefs.resetTitle")}
+      >
+        {folioT(Astro.locals, "folio.prefs.reset")}
+      </button>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label" id="folio-lbl-layout">
+          {folioT(Astro.locals, "folio.prefs.layout")}
+        </span>
+      </div>
+      <div
+        class="folio-prefs-tabs"
+        role="radiogroup"
+        aria-labelledby="folio-lbl-layout"
+        data-pref-group="layout"
+        data-sliding-tabs
+        data-glider-active='[aria-checked="true"]'
+      >
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="layout"
+          data-value="all"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.layout.all")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="layout"
+          data-value="no-toc"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.layout.noToc")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab folio-prefs-tab--desktop"
+          role="radio"
+          data-pref="layout"
+          data-value="no-nav"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.layout.noNav")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab folio-prefs-tab--desktop"
+          role="radio"
+          data-pref="layout"
+          data-value="clean"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.layout.clean")}
+        </button>
+      </div>
+    </div>
+
+    <div class="folio-prefs-section" data-width-section>
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label" id="folio-lbl-width">
+          {folioT(Astro.locals, "folio.prefs.width")}
+        </span>
+      </div>
+      <div
+        class="folio-prefs-tabs"
+        role="radiogroup"
+        aria-labelledby="folio-lbl-width"
+        data-pref-group="width"
+        data-sliding-tabs
+        data-glider-active='[aria-checked="true"]'
+      >
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="width"
+          data-value="default"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.width.default")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="width"
+          data-value="wide"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.width.wide")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="width"
+          data-value="full"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.width.full")}
+        </button>
+      </div>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label" id="folio-lbl-header">
+          {folioT(Astro.locals, "folio.prefs.header")}
+        </span>
+      </div>
+      <div
+        class="folio-prefs-tabs"
+        role="radiogroup"
+        aria-labelledby="folio-lbl-header"
+        data-pref-group="header"
+        data-sliding-tabs
+        data-glider-active='[aria-checked="true"]'
+      >
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="header"
+          data-value="show-all"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.header.showAll")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="header"
+          data-value="hide-title"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.header.hideTitle")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="header"
+          data-value="hide-cover"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.header.hideCover")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="header"
+          data-value="hide-both"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.header.hideBoth")}
+        </button>
+      </div>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label" id="folio-lbl-table">
+          {folioT(Astro.locals, "folio.prefs.table")}
+        </span>
+      </div>
+      <div
+        class="folio-prefs-tabs"
+        role="radiogroup"
+        aria-labelledby="folio-lbl-table"
+        data-pref-group="table"
+        data-sliding-tabs
+        data-glider-active='[aria-checked="true"]'
+      >
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="table"
+          data-value="wrap"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.table.wrap")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="table"
+          data-value="full"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.table.full")}
+        </button>
+        <button
+          type="button"
+          class="folio-prefs-tab"
+          role="radio"
+          data-pref="table"
+          data-value="scroll"
+          aria-checked="false"
+        >
+          {folioT(Astro.locals, "folio.prefs.table.scroll")}
+        </button>
+      </div>
+      <p class="folio-prefs-hint">{folioT(Astro.locals, "folio.prefs.table.hint")}</p>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label">{folioT(Astro.locals, "folio.prefs.fonts")}</span>
+      </div>
+      <div class="folio-prefs-font-grid">
+        <div class="folio-prefs-select-wrap" data-folio-font-dropdown="fontCjk">
+          <span class="folio-prefs-sublabel" id="folio-lbl-font-cjk">
+            {folioT(Astro.locals, "folio.prefs.fonts.cjk")}
+          </span>
+          <SelectDropdown
+            options={cjkOptions}
+            value={folioConfig.fonts.default.cjk}
+            ariaLabelledby="folio-lbl-font-cjk"
+            compact
+            fullWidth
+            attrs={{ "data-folio-font-select": "fontCjk" }}
+          />
+        </div>
+        <div class="folio-prefs-select-wrap" data-folio-font-dropdown="fontLatin">
+          <span class="folio-prefs-sublabel" id="folio-lbl-font-latin">
+            {folioT(Astro.locals, "folio.prefs.fonts.latin")}
+          </span>
+          <SelectDropdown
+            options={latinOptions}
+            value={folioConfig.fonts.default.latin}
+            ariaLabelledby="folio-lbl-font-latin"
+            align="end"
+            compact
+            fullWidth
+            attrs={{ "data-folio-font-select": "fontLatin" }}
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <span class="folio-prefs-label" id="folio-lbl-code-theme">
+          {folioT(Astro.locals, "folio.theme.codeTheme")}
+        </span>
+      </div>
+      <SelectDropdown
+        options={codeThemeOptions}
+        value="folio"
+        ariaLabelledby="folio-lbl-code-theme"
+        compact
+        fullWidth
+        attrs={{ "data-folio-code-theme-select": "1" }}
+      />
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <label class="folio-prefs-label" for="folio-font-range">
+          {folioT(Astro.locals, "folio.prefs.fontSize")}
+        </label>
+        <span class="folio-prefs-val" data-pref-font-val>{FONT_PRESETS[DEFAULT_FONT_IDX]}</span>
+      </div>
+      <input
+        id="folio-font-range"
+        class="folio-prefs-slider"
+        type="range"
+        min="0"
+        max={FONT_PRESETS.length - 1}
+        step="1"
+        value={DEFAULT_FONT_IDX}
+        aria-valuetext={FONT_PRESETS[DEFAULT_FONT_IDX]}
+        data-pref-font-range
+      />
+      <div class="folio-prefs-ticks" aria-hidden="true">
+        {
+          FONT_PRESETS.map((v, i) => (
+            <button
+              type="button"
+              class="folio-prefs-tick"
+              tabindex="-1"
+              title={v}
+              data-font-tick={i}
+            >
+              {presetTickLabel(v)}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="folio-prefs-section">
+      <div class="folio-prefs-row-head">
+        <label class="folio-prefs-label" for="folio-gap-range">
+          {folioT(Astro.locals, "folio.prefs.blockGap")}
+        </label>
+        <span class="folio-prefs-val" data-pref-gap-val>{GAP_PRESETS[DEFAULT_GAP_IDX]}</span>
+      </div>
+      <input
+        id="folio-gap-range"
+        class="folio-prefs-slider"
+        type="range"
+        min="0"
+        max={GAP_PRESETS.length - 1}
+        step="1"
+        value={DEFAULT_GAP_IDX}
+        aria-valuetext={GAP_PRESETS[DEFAULT_GAP_IDX]}
+        data-pref-gap-range
+      />
+      <div class="folio-prefs-ticks" aria-hidden="true">
+        {
+          GAP_PRESETS.map((v, i) => (
+            <button
+              type="button"
+              class="folio-prefs-tick"
+              tabindex="-1"
+              title={v}
+              data-gap-tick={i}
+            >
+              {presetTickLabel(v)}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    {
+      showAnswers && (
+        <>
+          <div class="folio-prefs-section">
+            <div class="folio-prefs-row-head">
+              <span class="folio-prefs-label" id="folio-lbl-answers">
+                {folioT(Astro.locals, "folio.answers.default")}
+              </span>
+            </div>
+            <div
+              class="folio-prefs-tabs"
+              role="radiogroup"
+              aria-labelledby="folio-lbl-answers"
+              data-pref-group="answers"
+              data-sliding-tabs
+              data-glider-active='[aria-checked="true"]'
+            >
+              <button
+                type="button"
+                class="folio-prefs-tab"
+                role="radio"
+                data-pref="answers"
+                data-value="expanded"
+                aria-checked="false"
+              >
+                {folioT(Astro.locals, "folio.answers.expanded")}
+              </button>
+              <button
+                type="button"
+                class="folio-prefs-tab"
+                role="radio"
+                data-pref="answers"
+                data-value="collapsed"
+                aria-checked="false"
+              >
+                {folioT(Astro.locals, "folio.answers.collapsed")}
+              </button>
+              <button
+                type="button"
+                class="folio-prefs-tab"
+                role="radio"
+                data-pref="answers"
+                data-value="end"
+                aria-checked="false"
+                aria-controls="folio-print-end-section"
+              >
+                {folioT(Astro.locals, "folio.answers.end")}
+              </button>
+              <button
+                type="button"
+                class="folio-prefs-tab"
+                role="radio"
+                data-pref="answers"
+                data-value="hidden"
+                aria-checked="false"
+              >
+                {folioT(Astro.locals, "folio.answers.hidden")}
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="folio-print-end-section"
+            class="folio-prefs-section"
+            data-print-end-section
+            hidden
+          >
+            <label class="folio-prefs-check-row" for="folio-auto-mcq">
+              <input
+                id="folio-auto-mcq"
+                type="checkbox"
+                class="folio-prefs-check"
+                aria-controls="folio-print-pairs-wrap"
+                data-print-auto-mcq
+              />
+              <span>{folioT(Astro.locals, "folio.answers.autoMcq")}</span>
+            </label>
+            <p class="folio-prefs-hint">{folioT(Astro.locals, "folio.answers.autoMcqHint")}</p>
+
+            <div
+              id="folio-print-pairs-wrap"
+              class="folio-prefs-subblock"
+              data-print-pairs-wrap
+              hidden
+            >
+              <div class="folio-prefs-row-head">
+                <label class="folio-prefs-label" for="folio-pairs-range">
+                  {folioT(Astro.locals, "folio.answers.tablePairs")}
+                </label>
+                <span class="folio-prefs-val" data-print-pairs-val>
+                  {DEFAULT_PRINT_PAIRS}
+                </span>
+              </div>
+              <input
+                id="folio-pairs-range"
+                class="folio-prefs-slider"
+                type="range"
+                min="1"
+                max="5"
+                step="1"
+                value={DEFAULT_PRINT_PAIRS}
+                aria-valuetext={String(DEFAULT_PRINT_PAIRS)}
+                data-print-pairs-range
+              />
+              <div class="folio-prefs-ticks" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map(v => (
+                  <button
+                    type="button"
+                    class="folio-prefs-tick"
+                    tabindex="-1"
+                    title={String(v)}
+                    data-print-pairs-tick={v}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+              <p class="folio-prefs-hint">{folioT(Astro.locals, "folio.answers.tablePairsHint")}</p>
+            </div>
+          </div>
+        </>
+      )
+    }
+  </div>
+</div>
+
+<script>
+  import {
+    animatePopoverBounds,
+    notifyPopoverOpen,
+    registerPopover,
+  } from "../lib/popover-manager.js";
+  import {
+    FONT_PRESETS,
+    GAP_PRESETS,
+    PREFS_EVENT,
+    readAnswers,
+    readCodeTheme,
+    readFontCjk,
+    readFontIdx,
+    readFontLatin,
+    readGapIdx,
+    readHeader,
+    readLayout,
+    readPrintAutoMcq,
+    readPrintPairs,
+    readTableMode,
+    readWidth,
+    resetAll,
+    setPref,
+    type PrefKind,
+  } from "../lib/reader-prefs.js";
+  import {
+    closeFolioSelect,
+    getSelectValue,
+    initFolioSelects,
+    setSelectValue,
+  } from "../lib/select-dropdown.js";
+  import { initSlidingIndicators } from "../lib/sliding-indicator.js";
+
+  function syncPrefsPanel(root: HTMLElement, animate = false): void {
+    const menu = root.querySelector<HTMLElement>("[data-folio-prefs-menu]");
+    const apply = () => {
+      const defCjk = root.dataset.defaultCjk || "hei";
+      const defLatin = root.dataset.defaultLatin || "mono";
+      const values: Record<string, string> = {
+        layout: readLayout(),
+        width: readWidth(),
+        header: readHeader(),
+        table: readTableMode(),
+        answers: readAnswers(),
+      };
+
+      for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-pref]")) {
+        const kind = btn.dataset.pref;
+        const val = btn.dataset.value;
+        if (!kind || !val) continue;
+        const checked = values[kind] === val;
+        btn.setAttribute("aria-checked", checked ? "true" : "false");
+        btn.tabIndex = checked ? 0 : -1;
+      }
+
+      const cjkSelect = root.querySelector<HTMLElement>('[data-folio-font-select="fontCjk"]');
+      const latinSelect = root.querySelector<HTMLElement>('[data-folio-font-select="fontLatin"]');
+      if (cjkSelect) setSelectValue(cjkSelect, readFontCjk(defCjk), false);
+      if (latinSelect) setSelectValue(latinSelect, readFontLatin(defLatin), false);
+      const codeSelect = root.querySelector<HTMLElement>("[data-folio-code-theme-select]");
+      if (codeSelect) setSelectValue(codeSelect, readCodeTheme(), false);
+
+      const fontIdx = readFontIdx();
+      const fontRange = root.querySelector<HTMLInputElement>("[data-pref-font-range]");
+      const fontVal = root.querySelector<HTMLElement>("[data-pref-font-val]");
+      if (fontRange) {
+        fontRange.value = String(fontIdx);
+        fontRange.setAttribute("aria-valuetext", FONT_PRESETS[fontIdx]);
+      }
+      if (fontVal) fontVal.textContent = FONT_PRESETS[fontIdx];
+
+      const gapIdx = readGapIdx();
+      const gapRange = root.querySelector<HTMLInputElement>("[data-pref-gap-range]");
+      const gapVal = root.querySelector<HTMLElement>("[data-pref-gap-val]");
+      if (gapRange) {
+        gapRange.value = String(gapIdx);
+        gapRange.setAttribute("aria-valuetext", GAP_PRESETS[gapIdx]);
+      }
+      if (gapVal) gapVal.textContent = GAP_PRESETS[gapIdx];
+
+      const endSec = root.querySelector<HTMLElement>("[data-print-end-section]");
+      const isEndMode = values.answers === "end";
+      if (endSec) endSec.hidden = !isEndMode;
+
+      const autoMcqChecked = readPrintAutoMcq();
+      const autoMcq = root.querySelector<HTMLInputElement>("[data-print-auto-mcq]");
+      if (autoMcq) autoMcq.checked = autoMcqChecked;
+
+      const pairsWrap = root.querySelector<HTMLElement>("[data-print-pairs-wrap]");
+      if (pairsWrap) pairsWrap.hidden = !isEndMode || !autoMcqChecked;
+
+      const pairs = readPrintPairs();
+      const pairsRange = root.querySelector<HTMLInputElement>("[data-print-pairs-range]");
+      const pairsVal = root.querySelector<HTMLElement>("[data-print-pairs-val]");
+      if (pairsRange) {
+        pairsRange.value = String(pairs);
+        pairsRange.setAttribute("aria-valuetext", String(pairs));
+      }
+      if (pairsVal) pairsVal.textContent = String(pairs);
+    };
+
+    if (animate && menu && !menu.hidden) {
+      animatePopoverBounds(menu, apply);
+    } else {
+      apply();
+    }
+  }
+
+  function closeNestedSelects(scope: ParentNode): void {
+    for (const sel of scope.querySelectorAll<HTMLElement>("[data-folio-select]")) {
+      closeFolioSelect(sel, false);
+    }
+  }
+
+  function closeAllPrefs(except?: HTMLElement): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-prefs]")) {
+      if (root === except) continue;
+      closeNestedSelects(root);
+      const btn = root.querySelector<HTMLButtonElement>("[data-folio-prefs-toggle]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-prefs-menu]");
+      if (menu && !menu.hidden) {
+        menu.hidden = true;
+        btn?.setAttribute("aria-expanded", "false");
+      }
+    }
+  }
+
+  function initReaderPrefs(): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-prefs]")) {
+      if (root.dataset.folioPrefsInit === "1") continue;
+      root.dataset.folioPrefsInit = "1";
+
+      const toggle = root.querySelector<HTMLButtonElement>("[data-folio-prefs-toggle]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-prefs-menu]");
+      if (!toggle || !menu) continue;
+
+      const closePrefs = (restoreFocus = false) => {
+        if (menu.hidden) return;
+        closeNestedSelects(root);
+        menu.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        if (restoreFocus) toggle.focus();
+      };
+
+      registerPopover({ root, menu, close: closePrefs });
+      initFolioSelects(root);
+
+      toggle.addEventListener("click", () => {
+        const opening = menu.hidden;
+        closeAllPrefs(root);
+        if (opening) {
+          notifyPopoverOpen(root);
+          syncPrefsPanel(root, false);
+          menu.hidden = false;
+          toggle.setAttribute("aria-expanded", "true");
+          initSlidingIndicators(menu);
+        } else {
+          closePrefs(false);
+        }
+      });
+
+      root.addEventListener("keydown", e => {
+        if (e.key === "Escape" && !menu.hidden) {
+          closePrefs(true);
+        }
+      });
+
+      for (const group of root.querySelectorAll<HTMLElement>('[role="radiogroup"]')) {
+        const radios = Array.from(group.querySelectorAll<HTMLButtonElement>("[data-pref]"));
+        for (let idx = 0; idx < radios.length; idx += 1) {
+          const btn = radios[idx];
+          btn.addEventListener("click", () => {
+            const kind = btn.dataset.pref as PrefKind | undefined;
+            const val = btn.dataset.value;
+            if (!kind || !val) return;
+            setPref(kind, val);
+            syncPrefsPanel(root, true);
+          });
+          btn.addEventListener("keydown", e => {
+            let nextIdx = -1;
+            if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+              nextIdx = (idx + 1) % radios.length;
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+              nextIdx = (idx - 1 + radios.length) % radios.length;
+            } else if (e.key === "Home") {
+              nextIdx = 0;
+            } else if (e.key === "End") {
+              nextIdx = radios.length - 1;
+            }
+            if (nextIdx < 0) return;
+            e.preventDefault();
+            const target = radios[nextIdx];
+            const kind = target.dataset.pref as PrefKind | undefined;
+            const val = target.dataset.value;
+            if (!kind || !val) return;
+            setPref(kind, val);
+            syncPrefsPanel(root, true);
+            target.focus();
+          });
+        }
+      }
+
+      for (const sel of root.querySelectorAll<HTMLElement>("[data-folio-font-select]")) {
+        const prefKind = sel.dataset.folioFontSelect as "fontCjk" | "fontLatin" | undefined;
+        if (!prefKind) continue;
+        sel.addEventListener("change", () => {
+          const val = getSelectValue(sel);
+          if (val) {
+            setPref(prefKind, val);
+            syncPrefsPanel(root, false);
+          }
+        });
+      }
+
+      const codeThemeSelect = root.querySelector<HTMLElement>("[data-folio-code-theme-select]");
+      codeThemeSelect?.addEventListener("change", () => {
+        const val = getSelectValue(codeThemeSelect);
+        if (val) {
+          setPref("codeTheme", val);
+          syncPrefsPanel(root, false);
+        }
+      });
+
+      root
+        .querySelector<HTMLInputElement>("[data-pref-font-range]")
+        ?.addEventListener("input", e => {
+          const target = e.currentTarget as HTMLInputElement;
+          setPref("font", target.value);
+          syncPrefsPanel(root, false);
+        });
+
+      for (const tick of root.querySelectorAll<HTMLButtonElement>("[data-font-tick]")) {
+        tick.addEventListener("click", () => {
+          if (tick.dataset.fontTick !== undefined) {
+            setPref("font", tick.dataset.fontTick);
+            syncPrefsPanel(root, false);
+          }
+        });
+      }
+
+      root
+        .querySelector<HTMLInputElement>("[data-pref-gap-range]")
+        ?.addEventListener("input", e => {
+          const target = e.currentTarget as HTMLInputElement;
+          setPref("gap", target.value);
+          syncPrefsPanel(root, false);
+        });
+
+      for (const tick of root.querySelectorAll<HTMLButtonElement>("[data-gap-tick]")) {
+        tick.addEventListener("click", () => {
+          if (tick.dataset.gapTick !== undefined) {
+            setPref("gap", tick.dataset.gapTick);
+            syncPrefsPanel(root, false);
+          }
+        });
+      }
+
+      root
+        .querySelector<HTMLInputElement>("[data-print-auto-mcq]")
+        ?.addEventListener("change", e => {
+          const target = e.currentTarget as HTMLInputElement;
+          setPref("printAutoMcq", target.checked ? "1" : "0");
+          syncPrefsPanel(root, true);
+        });
+
+      root
+        .querySelector<HTMLInputElement>("[data-print-pairs-range]")
+        ?.addEventListener("input", e => {
+          const target = e.currentTarget as HTMLInputElement;
+          setPref("printPairs", target.value);
+          syncPrefsPanel(root, false);
+        });
+
+      for (const tick of root.querySelectorAll<HTMLButtonElement>("[data-print-pairs-tick]")) {
+        tick.addEventListener("click", () => {
+          if (tick.dataset.printPairsTick !== undefined) {
+            setPref("printPairs", tick.dataset.printPairsTick);
+            syncPrefsPanel(root, false);
+          }
+        });
+      }
+
+      root.querySelector<HTMLButtonElement>("[data-prefs-reset]")?.addEventListener("click", () => {
+        resetAll();
+        syncPrefsPanel(root, true);
+      });
+
+      syncPrefsPanel(root, false);
+    }
+  }
+
+  let bound = false;
+  function bindGlobal(): void {
+    if (bound) return;
+    bound = true;
+    document.addEventListener("click", e => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("[data-folio-prefs]")) closeAllPrefs();
+    });
+    document.addEventListener(PREFS_EVENT, () => {
+      for (const root of document.querySelectorAll<HTMLElement>("[data-folio-prefs]")) {
+        syncPrefsPanel(root, true);
+      }
+    });
+    document.addEventListener("astro:page-load", initReaderPrefs);
+  }
+
+  bindGlobal();
+  initReaderPrefs();
+</script>
+
+<style>
+  .folio-prefs {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .folio-prefs-trigger {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--folio-ctrl-h, 2.25rem);
+    block-size: var(--folio-ctrl-h, 2.25rem);
+    margin: 0 !important;
+    padding: 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-control);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .folio-prefs-trigger:hover,
+  .folio-prefs-trigger:focus-visible {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-fg);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-prefs-trigger:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .folio-prefs-icon {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .folio-prefs-popover {
+    position: absolute;
+    inset-block-start: calc(100% + 0.45rem);
+    inset-inline-end: 0;
+    z-index: 40;
+    inline-size: min(21rem, calc(100vw - 1.5rem));
+    max-block-size: calc(100dvh - var(--sl-nav-height, 4rem) - 1.25rem);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-lg);
+    background: var(--sl-color-bg);
+    box-shadow: var(--sl-shadow-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .folio-prefs-popover[hidden] {
+    display: none;
+  }
+
+  .folio-prefs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .folio-prefs-title {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--sl-color-fg);
+  }
+
+  .folio-prefs-reset {
+    margin: 0 !important;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-menu-item);
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .folio-prefs-reset:hover {
+    color: var(--sl-color-fg);
+    border-color: var(--sl-color-gray-3);
+  }
+
+  .folio-prefs-section,
+  .folio-prefs-subblock {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .folio-prefs-section[hidden],
+  .folio-prefs-subblock[hidden] {
+    display: none;
+  }
+
+  .folio-prefs-section[data-width-section] {
+    display: none;
+  }
+
+  :global(html[data-folio-width-control="show"]) .folio-prefs-section[data-width-section] {
+    display: flex;
+  }
+
+  .folio-prefs-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .folio-prefs-label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+  }
+
+  .folio-prefs-val {
+    font-size: 0.75rem;
+    font-family: var(--folio-font-mono);
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-prefs-tabs {
+    position: relative;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--folio-radius-md);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-prefs-tab {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    margin: 0 !important;
+    padding: 0.35rem 0.25rem;
+    border: 0;
+    border-radius: var(--folio-radius-sm);
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font: inherit;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+
+  .folio-prefs-tab[aria-checked="true"] {
+    color: var(--sl-color-fg);
+    font-weight: 500;
+  }
+
+  @media (max-width: 49.99rem) {
+    .folio-prefs-tab--desktop {
+      display: none;
+    }
+  }
+
+  .folio-prefs-font-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .folio-prefs-select-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-inline-size: 0;
+  }
+
+  .folio-prefs-sublabel {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-prefs-slider {
+    inline-size: 100%;
+    accent-color: var(--sl-color-accent);
+    cursor: pointer;
+  }
+
+  .folio-prefs-ticks {
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .folio-prefs-tick {
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    cursor: pointer;
+  }
+
+  .folio-prefs-tick:hover {
+    color: var(--sl-color-fg);
+  }
+
+  .folio-prefs-check-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+  }
+
+  .folio-prefs-check {
+    accent-color: var(--sl-color-accent);
+  }
+
+  .folio-prefs-hint {
+    margin: 0 !important;
+    font-size: 0.72rem;
+    line-height: 1.45;
+    color: var(--sl-color-gray-3);
+  }
+</style>

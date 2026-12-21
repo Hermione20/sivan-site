@@ -1,0 +1,1504 @@
+---
+/**
+ * Header — Starlight Header override for Starlight Folio.
+ *
+ * Structure:
+ * - Left: SiteTitle + configurable `nav` links; swaps into a compact TOC pill on
+ *   scroll below 72rem.
+ * - Right: optional Answers 3-state split toggle (when `answers: true`), Search,
+ *   SocialIcons, optional ReaderPrefs (when `prefs: true`), ThemeSelect,
+ *   LanguageSelect, and desktop/tablet popover drawer button.
+ */
+import LanguageSelect from "virtual:starlight/components/LanguageSelect";
+import Search from "virtual:starlight/components/Search";
+import SiteTitle from "virtual:starlight/components/SiteTitle";
+import SocialIcons from "virtual:starlight/components/SocialIcons";
+import ThemeSelect from "virtual:starlight/components/ThemeSelect";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import { buildFontRuntimeManifest } from "../lib/fonts.js";
+import {
+  localizePath,
+  normalizeBaseUrl,
+  pickLocalizedText,
+  resolveLocaleFromAstro,
+} from "../lib/locale.js";
+import { buildTocEntries, type TocNode } from "../lib/toc.js";
+import ReaderPrefs from "./ReaderPrefs.astro";
+
+const route = Astro.locals.starlightRoute as {
+  hasSidebar?: boolean;
+  lang?: string;
+  locale?: string;
+  toc?: { items?: TocNode[] } | false;
+  entry?: { data?: { tocCompact?: unknown; watermark?: boolean } };
+};
+const hasSidebar = Boolean(route?.hasSidebar);
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const pathname = Astro.url.pathname;
+
+const navItems = folioConfig.nav.map(item => ({
+  href: localizePath(item.href, localeCtx, folioConfig.site, baseUrl),
+  label: pickLocalizedText(item.label, item.translations, localeCtx),
+}));
+
+const isCurrent = (href: string): boolean => {
+  const cleanHref = href.replace(/\/+$/, "") || "/";
+  const cleanPath = pathname.replace(/\/+$/, "") || "/";
+  if (cleanHref === "/") return cleanPath === "/";
+  return cleanPath === cleanHref || cleanPath.startsWith(`${cleanHref}/`);
+};
+
+const tocEntries = buildTocEntries(
+  route?.toc ? (route.toc.items ?? []) : [],
+  route?.entry?.data?.tocCompact
+);
+
+const answersEnabled = folioConfig.answers;
+const prefsEnabled = folioConfig.prefs;
+const encryptedEnabled = folioConfig.encrypted;
+const mermaidEnabled = folioConfig.markdown.mermaid;
+const mindmapEnabled = folioConfig.markdown.mindmap;
+const mindmapWorkbenchHref = folioConfig.mindmap
+  ? localizePath(folioConfig.mindmap.basePath || "/mindmap", localeCtx, folioConfig.site, baseUrl)
+  : "";
+const pageWatermarkDisabled = route?.entry?.data?.watermark === false;
+const zoomEnabled = folioConfig.markdown.imageZoom;
+const langPrefEnabled = folioConfig.langPref;
+const fontManifestJson = JSON.stringify(buildFontRuntimeManifest(folioConfig.fonts));
+
+const tocTitle = folioT(Astro.locals, "folio.toc.title");
+---
+
+<div
+  class="header"
+  data-folio-header-root
+  data-folio-feature-answers={answersEnabled ? "1" : "0"}
+  data-folio-feature-encrypted={encryptedEnabled ? "1" : "0"}
+  data-folio-feature-mermaid={mermaidEnabled ? "1" : "0"}
+  data-folio-feature-mindmap={mindmapEnabled ? "1" : "0"}
+  data-folio-mindmap-path={mindmapWorkbenchHref}
+  data-folio-page-watermark={pageWatermarkDisabled ? "0" : "1"}
+  data-folio-feature-zoom={zoomEnabled ? "1" : "0"}
+  data-folio-feature-lang-pref={langPrefEnabled ? "1" : "0"}
+  data-folio-font-manifest={fontManifestJson}
+  data-label-toc={tocTitle}
+  data-label-expand-all={folioT(Astro.locals, "folio.answers.expandAll")}
+  data-label-collapse-all={folioT(Astro.locals, "folio.answers.collapseAll")}
+  data-label-hide-all={folioT(Astro.locals, "folio.answers.hideAll")}
+  data-label-answers-menu={folioT(Astro.locals, "folio.answers.menu")}
+>
+  <div class="title-wrapper sl-flex">
+    <div class="folio-swap" data-folio-swap>
+      <div class="folio-swap-title">
+        <SiteTitle />
+        {
+          navItems.length > 0 && (
+            <nav
+              aria-label={folioT(Astro.locals, "folio.nav.label")}
+              class="folio-site-nav sl-hidden md:sl-flex"
+            >
+              {navItems.map(({ href, label }) => (
+                <a
+                  href={href}
+                  class:list={{ current: isCurrent(href) }}
+                  aria-current={isCurrent(href) ? "page" : undefined}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )
+        }
+      </div>
+      {
+        tocEntries.length > 0 && (
+          <nav class="folio-htoc" aria-label={tocTitle}>
+            <details id="starlight__mobile-toc">
+              <summary id="starlight__on-this-page--mobile" class="folio-htoc-btn sl-flex">
+                <span class="folio-htoc-label" data-htoc-label>
+                  <span class="folio-htoc-label-text" data-htoc-label-text />
+                  <svg
+                    class="folio-htoc-dots"
+                    data-htoc-dots
+                    style="display: none"
+                    aria-hidden="true"
+                    viewBox="0 0 12 4"
+                    fill="currentColor"
+                  >
+                    <use href={iconHref("dots")} />
+                  </svg>
+                </span>
+                <svg
+                  class="folio-htoc-caret"
+                  aria-hidden="true"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <use href={iconHref("caret")} />
+                </svg>
+              </summary>
+              <div class="dropdown">
+                <ul class="folio-htoc-list">
+                  {tocEntries.map(e => (
+                    <li>
+                      <a
+                        data-htoc-item
+                        href={`#${e.slug}`}
+                        aria-current="false"
+                        style={`padding-inline-start: calc(1rem + ${(Math.max(2, e.depth) - 2) * 0.75}rem)`}
+                      >
+                        {e.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <div class="folio-mobile-toc-actions">
+                  <button type="button" class="folio-toc-action" data-folio-toc-top>
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href={iconHref("arrow-up")} />
+                    </svg>
+                    <span>{folioT(Astro.locals, "folio.toc.backToTop")}</span>
+                  </button>
+                  <button type="button" class="folio-toc-action" data-htoc-fold>
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <use href={iconHref("chevrons-up")} />
+                    </svg>
+                    <span>{folioT(Astro.locals, "folio.toc.fold")}</span>
+                  </button>
+                </div>
+              </div>
+            </details>
+          </nav>
+        )
+      }
+    </div>
+  </div>
+
+  <div class="sl-flex print:hidden actions-cluster">
+    {
+      answersEnabled && (
+        <div class="answers-split" data-answers-split hidden>
+          <button
+            type="button"
+            class="answers-toggle"
+            data-answers-toggle
+            aria-label={folioT(Astro.locals, "folio.answers.expandAll")}
+          >
+            <span class="answers-count" data-answers-count>
+              0/0
+            </span>
+            <span class="answers-icon" aria-hidden="true">
+              <svg
+                class="answers-icon-plus"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-plus")} />
+              </svg>
+              <svg
+                class="answers-icon-minus"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-minus")} />
+              </svg>
+              <svg
+                class="answers-icon-circle"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-circle")} />
+              </svg>
+            </span>
+            <span class="answers-label">{folioT(Astro.locals, "folio.answers.label")}</span>
+            <svg
+              class="answers-menu-caret"
+              aria-hidden="true"
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <use href={iconHref("chevron-down")} />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="answers-caret"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            aria-label={folioT(Astro.locals, "folio.answers.menu")}
+            data-answers-menu-toggle
+          >
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <use href={iconHref("chevron-down")} />
+            </svg>
+          </button>
+          <div class="answers-menu" role="menu" hidden data-answers-menu data-folio-popover="">
+            <button
+              type="button"
+              role="menuitem"
+              class="answers-menu__item"
+              data-answers-action="expanded"
+            >
+              <svg
+                aria-hidden="true"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-plus")} />
+              </svg>
+              {folioT(Astro.locals, "folio.answers.expandAll")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="answers-menu__item"
+              data-answers-action="collapsed"
+            >
+              <svg
+                aria-hidden="true"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-minus")} />
+              </svg>
+              {folioT(Astro.locals, "folio.answers.collapseAll")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              class="answers-menu__item"
+              data-answers-action="hidden"
+            >
+              <svg
+                aria-hidden="true"
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              >
+                <use href={iconHref("answer-circle")} />
+              </svg>
+              {folioT(Astro.locals, "folio.answers.hideAll")}
+            </button>
+          </div>
+        </div>
+      )
+    }
+
+    <Search />
+    <div class="sl-hidden md:sl-flex folio-social-slot">
+      <SocialIcons />
+    </div>
+    {prefsEnabled && <ReaderPrefs />}
+    <ThemeSelect />
+    <div class="sl-hidden md:sl-flex folio-lang-slot">
+      <LanguageSelect />
+    </div>
+    {
+      hasSidebar && (
+        <button
+          type="button"
+          class="folio-drawer-toggle"
+          popovertarget="starlight__sidebar"
+          aria-label={folioT(Astro.locals, "folio.sidebar.openDrawer")}
+          title={folioT(Astro.locals, "folio.sidebar.openDrawer")}
+        >
+          <svg
+            class="folio-drawer-icon-open"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <use href={iconHref("menu")} />
+          </svg>
+          <svg
+            class="folio-drawer-icon-close"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <use href={iconHref("close")} />
+          </svg>
+        </button>
+      )
+    }
+  </div>
+</div>
+
+<style>
+  @layer starlight.core {
+    .header {
+      display: flex;
+      gap: var(--sl-nav-gap);
+      justify-content: space-between;
+      align-items: center;
+      height: 100%;
+    }
+
+    .title-wrapper {
+      overflow: clip;
+      padding: 0.25rem;
+      margin: -0.25rem;
+      min-width: 0;
+      flex: 1;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .title-wrapper :global(.site-title) {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .folio-site-nav {
+      gap: 1.25rem;
+      align-items: center;
+      font-size: 0.9375rem;
+    }
+
+    .folio-site-nav a {
+      color: var(--sl-color-gray-2);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .folio-site-nav a:hover {
+      color: var(--sl-color-fg);
+    }
+
+    .folio-site-nav a.current {
+      color: var(--sl-color-fg);
+      text-decoration: underline wavy;
+      text-underline-offset: 0.45em;
+      text-decoration-thickness: 2px;
+    }
+
+    .actions-cluster {
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .folio-social-slot,
+    .folio-lang-slot {
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .answers-toggle {
+      display: none;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.375rem 0.75rem;
+      border: 0;
+      border-start-start-radius: var(--folio-radius-md);
+      border-end-start-radius: var(--folio-radius-md);
+      background: transparent;
+      color: var(--sl-color-gray-1);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .answers-toggle.is-ready {
+      display: inline-flex;
+    }
+
+    .answers-count {
+      font-variant-numeric: tabular-nums;
+      color: var(--sl-color-gray-3);
+    }
+
+    .answers-icon {
+      display: inline-flex;
+    }
+
+    .answers-icon-minus,
+    .answers-icon-circle {
+      display: none;
+    }
+
+    .answers-toggle[data-state="expanded"] .answers-icon-plus {
+      display: none;
+    }
+
+    .answers-toggle[data-state="expanded"] .answers-icon-minus {
+      display: inline-flex;
+    }
+
+    .answers-toggle[data-state="hidden"] .answers-icon-plus,
+    .answers-toggle[data-state="hidden"] .answers-icon-minus {
+      display: none;
+    }
+
+    .answers-toggle[data-state="hidden"] .answers-icon-circle {
+      display: inline-flex;
+    }
+
+    .answers-split[hidden] {
+      display: none !important;
+    }
+
+    .folio-drawer-toggle {
+      display: none;
+      place-items: center;
+      inline-size: var(--folio-ctrl-h, 2.25rem);
+      block-size: var(--folio-ctrl-h, 2.25rem);
+      padding: 0;
+      border: 0;
+      border-radius: var(--folio-radius-control);
+      background: var(--sl-color-white);
+      color: var(--sl-color-black);
+      box-shadow: var(--sl-shadow-md);
+      cursor: pointer;
+    }
+
+    .folio-drawer-toggle svg {
+      grid-area: 1 / 1;
+      display: block;
+      inline-size: 1.05rem;
+      block-size: 1.05rem;
+    }
+
+    .folio-drawer-toggle .folio-drawer-icon-close {
+      display: none;
+    }
+
+    html:has(#starlight__sidebar:popover-open) .folio-drawer-toggle .folio-drawer-icon-open {
+      display: none;
+    }
+
+    html:has(#starlight__sidebar:popover-open) .folio-drawer-toggle .folio-drawer-icon-close {
+      display: block;
+    }
+
+    .folio-drawer-toggle:focus-visible {
+      outline: 2px solid var(--sl-color-accent);
+      outline-offset: 2px;
+    }
+
+    .answers-split {
+      position: relative;
+      display: inline-flex;
+      align-items: stretch;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: var(--folio-radius-control);
+      background: var(--sl-color-bg);
+      overflow: visible;
+      block-size: var(--folio-ctrl-h);
+    }
+
+    .answers-toggle:hover,
+    .answers-caret:hover {
+      background: var(--sl-color-gray-6);
+      color: var(--sl-color-white);
+    }
+
+    .answers-caret {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 0.5rem;
+      border: 0;
+      border-inline-start: 1px solid var(--sl-color-gray-5);
+      border-start-end-radius: var(--folio-radius-control);
+      border-end-end-radius: var(--folio-radius-control);
+      background: transparent;
+      color: var(--sl-color-gray-2);
+      cursor: pointer;
+    }
+
+    .answers-menu {
+      position: absolute;
+      top: calc(100% + 0.375rem);
+      inset-inline-end: 0;
+      z-index: 30;
+      min-inline-size: 9.5rem;
+      padding: 0.375rem;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: var(--folio-radius-menu);
+      background: var(--sl-color-bg);
+      box-shadow: var(--sl-shadow-lg);
+    }
+
+    .answers-menu[data-flip] {
+      top: auto;
+      bottom: calc(100% + 0.375rem);
+    }
+
+    .answers-menu__item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      inline-size: 100%;
+      padding: 0.4rem 0.625rem;
+      border: 0;
+      border-radius: var(--folio-radius-menu-item);
+      background: transparent;
+      color: var(--sl-color-gray-1);
+      font-size: 0.8125rem;
+      font-family: inherit;
+      text-align: start;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .answers-menu__item:hover {
+      background: var(--sl-color-gray-6);
+      color: var(--sl-color-white);
+    }
+
+    .answers-menu-caret {
+      display: none;
+    }
+
+    /* Mobile header TOC pill swap */
+    .folio-swap {
+      display: contents;
+    }
+
+    .folio-swap-title {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      min-width: 0;
+    }
+
+    @media (min-width: 72rem) {
+      .folio-htoc {
+        display: none;
+      }
+    }
+
+    @media (max-width: 71.99rem) {
+      .folio-swap {
+        display: grid;
+        grid: 1fr / minmax(0, 1fr);
+        flex: 1;
+        min-width: 0;
+      }
+
+      .folio-swap-title {
+        grid-area: 1 / 1;
+        align-self: center;
+      }
+
+      .folio-htoc {
+        grid-area: 1 / 1;
+        align-self: center;
+        justify-self: start;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .folio-swap-title,
+      .folio-htoc {
+        transition:
+          opacity 0.18s ease,
+          transform 0.18s ease,
+          visibility 0s linear 0.18s;
+      }
+
+      .folio-htoc {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(60%);
+      }
+
+      html[data-folio-htoc="on"] .folio-swap-title {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-60%);
+        pointer-events: none;
+      }
+
+      html[data-folio-htoc="on"] .folio-htoc {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition-delay: 0s;
+      }
+    }
+
+    @media (max-width: 71.99rem) and (prefers-reduced-motion: reduce) {
+      .folio-swap-title,
+      .folio-htoc {
+        transition: none;
+      }
+    }
+
+    .folio-htoc summary {
+      align-self: flex-start;
+      max-width: 100%;
+      min-width: 0;
+      gap: 0.5rem;
+      align-items: center;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: var(--folio-radius-control);
+      padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+      block-size: var(--folio-ctrl-h);
+      background: var(--sl-color-black);
+      color: var(--sl-color-gray-1);
+      font-size: var(--sl-text-sm);
+      line-height: 1.2;
+      user-select: none;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .folio-htoc summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .folio-htoc summary:hover {
+      color: var(--sl-color-white);
+      border-color: var(--sl-color-gray-2);
+    }
+
+    .folio-htoc details[open] summary {
+      color: var(--sl-color-white);
+      border-color: var(--sl-color-accent);
+    }
+
+    .folio-htoc-label {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .folio-htoc-label-text {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .folio-htoc-dots {
+      flex: 0 0 auto;
+      inline-size: 0.6em;
+      block-size: 0.6em;
+      fill: currentColor;
+    }
+
+    .folio-htoc-caret {
+      flex-shrink: 0;
+      transition: transform 0.18s ease;
+    }
+
+    .folio-htoc details[open] .folio-htoc-caret {
+      transform: rotateZ(90deg);
+    }
+
+    @media (max-width: 71.99rem) {
+      #starlight__mobile-toc .dropdown {
+        position: absolute;
+        top: calc(var(--sl-nav-height) + 0.375rem);
+        left: 0;
+        right: 0;
+        z-index: 40;
+        max-block-size: min(60vh, 30rem);
+        overflow: auto;
+        overscroll-behavior: contain;
+        border: 1px solid var(--sl-color-gray-5);
+        border-radius: var(--folio-radius-menu);
+        background: var(--sl-color-bg);
+        box-shadow: var(--sl-shadow-lg);
+        opacity: 1;
+        transform: none;
+        transform-origin: top center;
+        transition:
+          opacity 160ms var(--folio-ease-out),
+          transform 180ms var(--folio-ease-out);
+      }
+
+      @starting-style {
+        #starlight__mobile-toc[open] .dropdown {
+          opacity: 0;
+          transform: translate3d(0, -6px, 0) scale(0.98);
+        }
+      }
+    }
+
+    .folio-htoc-list {
+      margin: 0;
+      padding: 0.5rem 0;
+      list-style: none;
+    }
+
+    .folio-htoc-list a {
+      display: block;
+      padding: 0.5rem 1rem;
+      color: var(--sl-color-gray-2);
+      font-size: var(--sl-text-sm);
+      line-height: 1.4;
+      text-decoration: none;
+    }
+
+    .folio-htoc-list a:hover {
+      color: var(--sl-color-text-accent);
+    }
+
+    .folio-htoc-list a[aria-current="true"] {
+      color: var(--sl-color-text-accent);
+      font-weight: 500;
+      background: color-mix(in srgb, var(--sl-color-fg) 6%, transparent);
+    }
+
+    @media (max-width: 49.99rem) {
+      .answers-count,
+      .answers-label {
+        display: none;
+      }
+
+      .answers-split .answers-caret {
+        display: none;
+      }
+
+      .answers-toggle:where(.is-ready) {
+        inline-size: 2.875rem;
+        block-size: 100%;
+        gap: 0.2rem;
+        padding: 0 0.375rem;
+        justify-content: center;
+        border-radius: var(--folio-radius-control);
+      }
+
+      .answers-menu-caret {
+        display: block;
+        inline-size: 12px;
+        block-size: 12px;
+      }
+
+      .answers-toggle :global(svg) {
+        inline-size: 14px;
+        block-size: 14px;
+      }
+
+      .actions-cluster {
+        gap: 0.375rem;
+      }
+    }
+  }
+</style>
+
+<script>
+  import { ensureActiveFontsLoaded } from "../lib/font-loader.js";
+  import type { FontRuntimeManifest } from "../lib/fonts.js";
+  import { DESKTOP_MEDIA, syncDesktopDrawerPopover } from "../lib/mobile-nav.js";
+  import { notifyPopoverOpen, registerPopover } from "../lib/popover-manager.js";
+  import { initSlidingIndicators } from "../lib/sliding-indicator.js";
+  import { initVideoFacades } from "../lib/kit/video.js";
+  import {
+    PREFS_EVENT,
+    readAnswers,
+    type AnswerMode,
+    type PrefsChangeDetail,
+  } from "../lib/reader-prefs.js";
+
+  const headerRoot = () => document.querySelector<HTMLElement>("[data-folio-header-root]");
+
+  let cachedFontManifest: FontRuntimeManifest | null = null;
+  function getFontManifest(): FontRuntimeManifest | null {
+    if (cachedFontManifest) return cachedFontManifest;
+    const raw = headerRoot()?.dataset.folioFontManifest;
+    if (!raw) return null;
+    try {
+      cachedFontManifest = JSON.parse(raw) as FontRuntimeManifest;
+      return cachedFontManifest;
+    } catch {
+      return null;
+    }
+  }
+
+  function syncActiveFonts(): void {
+    const manifest = getFontManifest();
+    if (manifest) ensureActiveFontsLoaded(manifest);
+  }
+
+  const runGliders = () => initSlidingIndicators();
+  runGliders();
+  syncActiveFonts();
+  document.addEventListener("astro:page-load", () => {
+    runGliders();
+    syncActiveFonts();
+  });
+  document.addEventListener(PREFS_EVENT, e => {
+    runGliders();
+    const detail = (e as CustomEvent<PrefsChangeDetail>).detail;
+    if (
+      !detail ||
+      detail.kind === "fontCjk" ||
+      detail.kind === "fontLatin" ||
+      detail.kind === "reset"
+    ) {
+      syncActiveFonts();
+    }
+  });
+  window.addEventListener("storage", e => {
+    if (e.key === null || e.key === "folio-font-cjk" || e.key === "folio-font-latin") {
+      syncActiveFonts();
+    }
+  });
+
+  // Lazy-load optional subsystem runtimes only when enabled by plugin config
+  let answersAppendixMounted = false;
+  async function runOptionalRuntimes(): Promise<void> {
+    const el = headerRoot();
+    if (!el) return;
+
+    if (
+      el.dataset.folioFeatureMermaid === "1" &&
+      document.querySelector(".folio-mermaid[data-folio-mermaid]")
+    ) {
+      const { initMermaidDiagrams } = await import("../lib/kit/mermaid.js");
+      void initMermaidDiagrams();
+    }
+    initVideoFacades();
+
+    if (el.dataset.folioFeatureZoom === "1" && document.querySelector("img[data-folio-zoom]")) {
+      const { initImageZoom } = await import("../lib/image-zoom.js");
+      initImageZoom();
+    }
+
+    if (
+      document.querySelector(
+        ".sl-markdown-content abbr[title], .sl-markdown-content abbr[data-folio-abbr]"
+      )
+    ) {
+      const { initAbbrPopover } = await import("../lib/abbr-popover.js");
+      initAbbrPopover();
+    }
+
+    if (document.querySelector("[data-folio-code]")) {
+      const { initCodeBlocks } = await import("../lib/kit/code-block.js");
+      initCodeBlocks();
+      initSlidingIndicators();
+    } else if (document.querySelector(".expressive-code, [data-folio-cell-code]")) {
+      const { initFolioCodeCopy } = await import("../lib/kit/code-copy.js");
+      initFolioCodeCopy();
+    }
+
+    if (document.querySelector("[data-folio-select]")) {
+      const { initFolioSelects } = await import("../lib/select-dropdown.js");
+      initFolioSelects();
+    }
+
+    if (el.dataset.folioFeatureAnswers === "1") {
+      const [{ initQuestionFolds }, { initAnswersAppendix }] = await Promise.all([
+        import("../lib/question-fold.js"),
+        import("../lib/answers-appendix.js"),
+      ]);
+      initQuestionFolds();
+      if (!answersAppendixMounted) {
+        answersAppendixMounted = true;
+        initAnswersAppendix();
+      }
+    }
+
+    if (
+      el.dataset.folioFeatureEncrypted === "1" &&
+      document.querySelector(".folio-encrypted[data-folio-encrypted]")
+    ) {
+      const { initEncrypted } = await import("../lib/kit/encrypted-runtime.js");
+      initEncrypted();
+    }
+
+    if (
+      el.dataset.folioFeatureMindmap === "1" &&
+      document.querySelector(".folio-mm-embed[data-folio-mindmap], [data-bu-mindmap]")
+    ) {
+      const { initMindMaps } = await import("../lib/mindmap/mount.js");
+      void initMindMaps();
+    }
+  }
+
+  // Answers 3-state split toggle
+  const mobileAnswersMenu = matchMedia("(max-width: 49.99rem)");
+  const isMobileAnswers = () => mobileAnswersMenu.matches;
+  const ANSWER_MODES = ["collapsed", "expanded", "hidden"] as const;
+
+  function nextAnswerMode(mode: AnswerMode): AnswerMode {
+    const idx = ANSWER_MODES.indexOf(mode as (typeof ANSWER_MODES)[number]);
+    return ANSWER_MODES[(Math.max(0, idx) + 1) % ANSWER_MODES.length];
+  }
+
+  function setupAnswersToggle(): void {
+    const root = headerRoot();
+    if (!root || root.dataset.folioFeatureAnswers !== "1") return;
+    const split = document.querySelector<HTMLElement>("[data-answers-split]");
+    const btn = document.querySelector<HTMLButtonElement>("[data-answers-toggle]");
+    if (!split || !btn) return;
+
+    const answers = Array.from(
+      document.querySelectorAll<HTMLDetailsElement>("details[data-answer]")
+    );
+    if (answers.length === 0) {
+      split.hidden = true;
+      btn.classList.remove("is-ready");
+      document.documentElement.classList.remove("answers-hidden");
+      btn.dataset.hasAnswers = "0";
+      return;
+    }
+
+    const count = btn.querySelector<HTMLElement>("[data-answers-count]");
+    const caret = split.querySelector<HTMLButtonElement>("[data-answers-menu-toggle]");
+    const menu = split.querySelector<HTMLElement>("[data-answers-menu]");
+    const items = menu
+      ? Array.from(menu.querySelectorAll<HTMLButtonElement>("[data-answers-action]"))
+      : [];
+
+    const expandLabel = root.dataset.labelExpandAll || "Expand all answers";
+    const collapseLabel = root.dataset.labelCollapseAll || "Collapse all answers";
+    const hideLabel = root.dataset.labelHideAll || "Hide all answers";
+    const menuLabel = root.dataset.labelAnswersMenu || "Answer actions";
+
+    const currentDatasetMode = btn.dataset.state as AnswerMode | undefined;
+    const isFirstBind = btn.dataset.hasAnswers !== "1";
+    let mode: AnswerMode = isFirstBind ? readAnswers() : (currentDatasetMode ?? readAnswers());
+    if (mode === "end") mode = "hidden";
+    btn.dataset.hasAnswers = "1";
+
+    let isBulkToggling = false;
+    let syncRaf = 0;
+
+    const isOpen = () => !!menu && !menu.hidden;
+
+    const sync = () => {
+      const open = answers.filter(d => d.open).length;
+      document.documentElement.classList.toggle("answers-hidden", mode === "hidden");
+      if (count) {
+        count.textContent =
+          mode === "hidden" ? String(answers.length) : `${open}/${answers.length}`;
+      }
+      btn.dataset.state = mode;
+      btn.setAttribute(
+        "aria-label",
+        isMobileAnswers()
+          ? menuLabel
+          : mode === "expanded"
+            ? hideLabel
+            : mode === "hidden"
+              ? collapseLabel
+              : expandLabel
+      );
+    };
+
+    const scheduleSync = () => {
+      if (isBulkToggling || syncRaf) return;
+      syncRaf = requestAnimationFrame(() => {
+        syncRaf = 0;
+        sync();
+      });
+    };
+
+    const applyMode = (next: AnswerMode) => {
+      mode = next;
+      isBulkToggling = true;
+      if (mode === "expanded") for (const d of answers) d.open = true;
+      if (mode === "collapsed") for (const d of answers) d.open = false;
+      sync();
+      setTimeout(() => {
+        isBulkToggling = false;
+      }, 0);
+    };
+
+    const syncA11y = () => {
+      if (isMobileAnswers()) {
+        btn.setAttribute("aria-haspopup", "menu");
+        btn.setAttribute("aria-expanded", String(isOpen()));
+      } else {
+        btn.removeAttribute("aria-haspopup");
+        btn.removeAttribute("aria-expanded");
+      }
+      caret?.setAttribute("aria-expanded", String(isOpen()));
+    };
+
+    const setOpen = (open: boolean) => {
+      if (!menu) return;
+      if (open) notifyPopoverOpen(split);
+      menu.hidden = !open;
+      if (open) {
+        menu.removeAttribute("data-flip");
+        const rect = menu.getBoundingClientRect();
+        if (rect.bottom > window.innerHeight - 8) menu.setAttribute("data-flip", "");
+      }
+      syncA11y();
+    };
+
+    const focusItem = (i: number) => {
+      if (!items.length) return;
+      items[((i % items.length) + items.length) % items.length].focus();
+    };
+
+    if (!btn.dataset.init) {
+      btn.dataset.init = "1";
+      if (menu) {
+        registerPopover({
+          root: split,
+          menu,
+          close: restoreFocus => {
+            setOpen(false);
+            if (restoreFocus) (isMobileAnswers() ? btn : caret)?.focus();
+          },
+        });
+      }
+      btn.addEventListener("click", event => {
+        if (isMobileAnswers()) {
+          event.stopPropagation();
+          const willOpen = !isOpen();
+          setOpen(willOpen);
+          if (willOpen && event.detail === 0) focusItem(0);
+        } else {
+          applyMode(nextAnswerMode(mode));
+        }
+      });
+
+      for (const d of answers) d.addEventListener("toggle", scheduleSync, { passive: true });
+
+      if (menu) {
+        caret?.addEventListener("click", event => {
+          event.stopPropagation();
+          const willOpen = !isOpen();
+          setOpen(willOpen);
+          if (willOpen && event.detail === 0) focusItem(0);
+        });
+        split.addEventListener("click", event => {
+          const action = (event.target as HTMLElement).closest<HTMLElement>(
+            "[data-answers-action]"
+          );
+          if (!action) return;
+          applyMode(action.dataset.answersAction as AnswerMode);
+          setOpen(false);
+          if (isMobileAnswers()) btn.focus();
+        });
+        menu.addEventListener("keydown", event => {
+          const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+          switch (event.key) {
+            case "ArrowDown":
+              event.preventDefault();
+              focusItem(idx + 1);
+              break;
+            case "ArrowUp":
+              event.preventDefault();
+              focusItem(idx - 1);
+              break;
+            case "Home":
+              event.preventDefault();
+              focusItem(0);
+              break;
+            case "End":
+              event.preventDefault();
+              focusItem(items.length - 1);
+              break;
+            case "Tab":
+              setOpen(false);
+              break;
+          }
+        });
+        split.addEventListener("keydown", event => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          const trigger = event.target as HTMLElement;
+          const isTrigger =
+            (isMobileAnswers() && trigger.hasAttribute("data-answers-toggle")) ||
+            trigger.hasAttribute("data-answers-menu-toggle");
+          if (!isTrigger) return;
+          event.preventDefault();
+          setOpen(true);
+          focusItem(event.key === "ArrowDown" ? 0 : items.length - 1);
+        });
+        document.addEventListener("click", event => {
+          if (isOpen() && !split.contains(event.target as Node)) setOpen(false);
+        });
+        document.addEventListener("keydown", event => {
+          if (event.key === "Escape" && isOpen()) {
+            const wasInside = menu.contains(document.activeElement);
+            setOpen(false);
+            if (wasInside) (isMobileAnswers() ? btn : caret)?.focus();
+          }
+        });
+      }
+
+      document.addEventListener(PREFS_EVENT, event => {
+        const detail = (event as CustomEvent<PrefsChangeDetail>).detail;
+        if (detail?.kind === "answers") {
+          const value = detail.value as AnswerMode;
+          applyMode(value === "end" ? "hidden" : value);
+        } else if (detail?.kind === "reset") {
+          const next = readAnswers();
+          applyMode(next === "end" ? "hidden" : next);
+        }
+      });
+    }
+
+    if (isFirstBind) applyMode(mode);
+    else sync();
+    setOpen(false);
+    split.hidden = false;
+    btn.classList.add("is-ready");
+  }
+
+  mobileAnswersMenu.addEventListener("change", () => {
+    const menu = document.querySelector<HTMLElement>("[data-answers-menu]");
+    if (menu) menu.hidden = true;
+    setupAnswersToggle();
+  });
+
+  // Sidebar reveal & group expansion
+  const SIDEBAR_PAD = 8;
+  function revealCurrentSidebarLink(retry = 0): void {
+    const pane = document.querySelector<HTMLElement>("sl-sidebar-pane");
+    const link = pane?.querySelector<HTMLElement>('.sidebar-content a[aria-current="page"]');
+    if (!pane || !link) return;
+    if (pane.clientHeight === 0) {
+      if (retry < 3) requestAnimationFrame(() => revealCurrentSidebarLink(retry + 1));
+      return;
+    }
+    const paneRect = pane.getBoundingClientRect();
+    const linkRect = link.getBoundingClientRect();
+    const top = linkRect.top - paneRect.top;
+    const bottom = top + linkRect.height;
+    const viewBottom = pane.clientHeight;
+    if (top >= SIDEBAR_PAD && bottom <= viewBottom - SIDEBAR_PAD) return;
+    const target = pane.scrollTop + top - (pane.clientHeight - linkRect.height) / 2;
+    pane.scrollTop = Math.max(0, target);
+  }
+
+  function applySidebarExpansion(): void {
+    const sidebar = document.querySelector<HTMLElement>(".sidebar-content");
+    const topLevel = sidebar?.querySelector<HTMLElement>("ul.top-level");
+    if (!sidebar || !topLevel) return;
+    const active = sidebar.querySelector<HTMLElement>('a[aria-current="page"]');
+    for (const details of sidebar.querySelectorAll<HTMLDetailsElement>("details")) {
+      const parent = details.parentElement;
+      const isTopLevel = parent?.tagName === "LI" && parent.parentElement === topLevel;
+      const hasChildGroups = details.querySelector(":scope > ul > li > details") !== null;
+      const containsActive = active ? details.contains(active) : false;
+      details.open = isTopLevel ? hasChildGroups || containsActive : containsActive;
+    }
+  }
+
+  function syncSidebar(deferReveal = false): void {
+    applySidebarExpansion();
+    if (deferReveal) requestAnimationFrame(() => revealCurrentSidebarLink());
+    else revealCurrentSidebarLink();
+  }
+
+  // Mobile header TOC pill swap
+  let htocCleanup: (() => void) | null = null;
+  let htocRefresh: (() => void) | null = null;
+  const mobileHtocMq = matchMedia("(max-width: 71.99rem)");
+  let htocMqBound = false;
+
+  function setupHeaderToc(): void {
+    htocCleanup?.();
+    htocCleanup = null;
+    htocRefresh = null;
+    delete document.documentElement.dataset.folioHtoc;
+    if (!mobileHtocMq.matches) return;
+
+    const details = document.getElementById("starlight__mobile-toc") as HTMLDetailsElement | null;
+    if (!details) return;
+    const label = details.querySelector<HTMLElement>("[data-htoc-label]");
+    const labelText = details.querySelector<HTMLElement>("[data-htoc-label-text]");
+    const labelDots = details.querySelector<SVGElement>("[data-htoc-dots]");
+    const summary = details.querySelector<HTMLElement>("summary");
+    const links = Array.from(details.querySelectorAll<HTMLAnchorElement>("[data-htoc-item]"));
+    if (links.length === 0) return;
+
+    const tocBaseLabel = headerRoot()?.dataset.labelToc || "On this page";
+    let navPadPx = 4 * 16 + 24;
+    const docTops: number[] = [];
+    const docLinks: number[] = [];
+
+    const measure = () => {
+      navPadPx =
+        (parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--sl-nav-height")
+        ) || 4) *
+          16 +
+        24;
+      docTops.length = 0;
+      docLinks.length = 0;
+      const base = window.scrollY;
+      links.forEach((link, i) => {
+        const el = document.getElementById(
+          decodeURIComponent((link.getAttribute("href") ?? "").slice(1))
+        );
+        if (el) {
+          docTops.push(el.getBoundingClientRect().top + base);
+          docLinks.push(i);
+        }
+      });
+    };
+
+    const lowerBound = (bound: number): number => {
+      let lo = 0;
+      let hi = docTops.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (docTops[mid] < bound) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+
+    let currentFull = "";
+    const renderLabel = (): void => {
+      if (!label || !labelText || !labelDots) return;
+      if (!currentFull) {
+        labelText.textContent = "";
+        labelDots.style.display = "none";
+        return;
+      }
+      const chars = Array.from(currentFull);
+      const setText = (n: number) => {
+        labelText.textContent = chars.slice(0, n).join("");
+      };
+      setText(chars.length);
+      labelDots.style.display = "none";
+      if (labelText.scrollWidth <= label.clientWidth + 0.5) return;
+      labelDots.style.display = "";
+      const target = Math.max(0, label.clientWidth - labelDots.getBoundingClientRect().width);
+      let lo = 1;
+      let hi = chars.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        setText(mid);
+        if (labelText.scrollWidth <= target) lo = mid;
+        else hi = mid - 1;
+      }
+      setText(lo);
+    };
+
+    let current = -2;
+    const apply = (idx: number): void => {
+      const linkIdx = idx >= 0 ? (docLinks[idx] ?? -1) : -1;
+      if (linkIdx === current) return;
+      const previous = current;
+      current = linkIdx;
+      const on = linkIdx >= 0;
+      if (on) document.documentElement.dataset.folioHtoc = "on";
+      else delete document.documentElement.dataset.folioHtoc;
+      currentFull = on ? (links[linkIdx].textContent ?? "").trim() : "";
+      renderLabel();
+      if (summary) {
+        summary.setAttribute("aria-label", on ? `${tocBaseLabel}: ${currentFull}` : tocBaseLabel);
+      }
+      if (previous >= 0 && links[previous]) links[previous].setAttribute("aria-current", "false");
+      if (on && links[linkIdx]) links[linkIdx].setAttribute("aria-current", "true");
+    };
+
+    const update = () => {
+      if (docTops.length === 0) {
+        apply(-1);
+        return;
+      }
+      apply(lowerBound(window.scrollY + navPadPx) - 1);
+    };
+
+    htocRefresh = () => {
+      details
+        .querySelector('[data-htoc-item][aria-current="true"]')
+        ?.setAttribute("aria-current", "false");
+      measure();
+      current = -2;
+      update();
+      renderLabel();
+    };
+
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        update();
+      });
+    };
+
+    let initRaf = requestAnimationFrame(() => {
+      initRaf = 0;
+      measure();
+      update();
+    });
+
+    const ro = new ResizeObserver(() => {
+      measure();
+      update();
+      renderLabel();
+    });
+    ro.observe(document.documentElement);
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const closeToc = () => {
+      details.open = false;
+    };
+
+    if (!details.dataset.htocInit) {
+      details.dataset.htocInit = "1";
+      details.querySelectorAll("a").forEach(a => a.addEventListener("click", closeToc));
+      details.addEventListener("click", e => {
+        if ((e.target as Element).closest("[data-folio-toc-top],[data-htoc-fold]")) closeToc();
+      });
+      const dropdown = details.querySelector<HTMLElement>(".dropdown");
+      details.addEventListener("toggle", () => {
+        if (!details.open || !dropdown) return;
+        requestAnimationFrame(() => {
+          const active = dropdown.querySelector<HTMLAnchorElement>(
+            '[data-htoc-item][aria-current="true"]'
+          );
+          if (!active) return;
+          const box = dropdown.getBoundingClientRect();
+          const item = active.getBoundingClientRect();
+          const footer =
+            dropdown.querySelector(".folio-mobile-toc-actions")?.getBoundingClientRect().height ??
+            0;
+          dropdown.scrollTop +=
+            item.top - box.top - (dropdown.clientHeight - footer - item.height) / 2;
+        });
+      });
+    }
+
+    const onWindowClick = (e: MouseEvent) => {
+      if (details.open && !details.contains(e.target as Node)) closeToc();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && details.open) {
+        const hasFocus = details.contains(document.activeElement);
+        closeToc();
+        if (hasFocus) details.querySelector("summary")?.focus();
+      }
+    };
+    window.addEventListener("click", onWindowClick);
+    window.addEventListener("keydown", onKeyDown);
+
+    htocCleanup = () => {
+      if (initRaf) {
+        cancelAnimationFrame(initRaf);
+        initRaf = 0;
+      }
+      ro.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("click", onWindowClick);
+      window.removeEventListener("keydown", onKeyDown);
+      delete document.documentElement.dataset.folioHtoc;
+    };
+  }
+
+  // Native popover drawer sync for desktop/tablet hidden-nav layouts (>=50rem only)
+  const drawerMq = matchMedia(DESKTOP_MEDIA);
+  const syncDrawer = () => syncDesktopDrawerPopover();
+
+  function bootAll(): void {
+    const root = headerRoot();
+    if (root) {
+      if (root.dataset.folioPageWatermark === "0") {
+        document.documentElement.dataset.folioPageWatermark = "0";
+      } else {
+        delete document.documentElement.dataset.folioPageWatermark;
+      }
+      if (root.dataset.folioMindmapPath) {
+        document.documentElement.dataset.folioMindmapPath = root.dataset.folioMindmapPath;
+      }
+    }
+    setupAnswersToggle();
+    syncSidebar(true);
+    setupHeaderToc();
+    syncDrawer();
+    void runOptionalRuntimes();
+  }
+
+  if (!htocMqBound) {
+    htocMqBound = true;
+    mobileHtocMq.addEventListener("change", setupHeaderToc);
+  }
+  drawerMq.addEventListener("change", syncDrawer);
+  document.addEventListener(PREFS_EVENT, syncDrawer);
+  document.addEventListener("astro:after-swap", () => {
+    syncSidebar(false);
+    syncDrawer();
+  });
+  document.addEventListener("astro:page-load", bootAll);
+  document.addEventListener("folio:content-unlocked", () => {
+    setupAnswersToggle();
+    htocRefresh?.();
+    void runOptionalRuntimes();
+  });
+
+  bootAll();
+</script>

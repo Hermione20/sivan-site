@@ -1,0 +1,471 @@
+---
+/**
+ * Footer — Starlight Footer override for Starlight Folio.
+ *
+ * Structure:
+ * - Renders Pagination (hidden on splash pages), optional RelatedPosts (default 6),
+ *   and a 2x2 desktop / stacked mobile site footer driven purely by `folioConfig.footer`:
+ *     Row 1: Navigation links (left)  | Social icons (right)
+ *     Row 2: Copyright / brand (left) | Optional Umami stats (right)
+ * - Deferred Umami analytics (scripts + share-API views/online counters) are
+ *   configured exclusively via `footer.analytics` and only loaded after
+ *   `window.load` + browser idle time.
+ * - Exposes a default `<slot />` for optional consumer extensions.
+ */
+import Pagination from "@astrojs/starlight/components/Pagination.astro";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import {
+  localizePath,
+  normalizeBaseUrl,
+  pickLocalizedText,
+  resolveLocaleFromAstro,
+} from "../lib/locale.js";
+import RelatedPosts from "./RelatedPosts.astro";
+
+const route = Astro.locals.starlightRoute as {
+  lang?: string;
+  locale?: string;
+  pagination?: { prev?: unknown; next?: unknown };
+  entry?: { data?: { template?: string } };
+};
+
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const isSplash = route?.entry?.data?.template === "splash";
+const hasPagination = !isSplash && Boolean(route?.pagination?.prev || route?.pagination?.next);
+
+const footerCfg = folioConfig.footer;
+const analyticsCfg = footerCfg.analytics;
+const year = new Date().getFullYear();
+
+const brandHref = footerCfg.brand?.href
+  ? localizePath(footerCfg.brand.href, localeCtx, folioConfig.site, baseUrl)
+  : undefined;
+
+const links = footerCfg.links.map(link => ({
+  ...link,
+  href: localizePath(link.href, localeCtx, folioConfig.site, baseUrl, link.external),
+  label: pickLocalizedText(link.label, link.translations, localeCtx),
+}));
+
+const socials = footerCfg.socials.map(link => {
+  const isLocalProtocol = /^(mailto:|tel:)/i.test(link.href);
+  const isExternal = link.external ?? !isLocalProtocol;
+  return {
+    ...link,
+    external: isExternal,
+    label: pickLocalizedText(link.label, link.translations, localeCtx),
+  };
+});
+
+const siteBase = Astro.site ?? new URL(Astro.url.origin);
+const rssHref = footerCfg.rss ? new URL("rss.xml", siteBase).href : undefined;
+const sitemapHref = footerCfg.sitemap ? new URL("sitemap-index.xml", siteBase).href : undefined;
+
+const showViews = Boolean(analyticsCfg && analyticsCfg.showViews);
+const showOnline = Boolean(analyticsCfg && analyticsCfg.showOnline);
+const showStatsBlock = showViews || showOnline;
+const hasAnalyticsRuntime = Boolean(analyticsCfg);
+const hasExtraSlot = Astro.slots.has("default");
+
+const hasFooterContent =
+  Boolean(footerCfg.copyright) ||
+  Boolean(footerCfg.brand) ||
+  Boolean(footerCfg.poweredBy) ||
+  links.length > 0 ||
+  socials.length > 0 ||
+  Boolean(rssHref) ||
+  Boolean(sitemapHref) ||
+  hasAnalyticsRuntime ||
+  hasExtraSlot;
+---
+
+{hasPagination && <Pagination />}
+{
+  footerCfg.relatedPosts && !isSplash && (
+    <RelatedPosts context="doc" limit={footerCfg.relatedPosts.limit} />
+  )
+}
+
+{
+  hasFooterContent && (
+    <footer class="folio-footer not-content print:hidden">
+      <div
+        class="folio-footer-grid"
+        data-folio-analytics={hasAnalyticsRuntime ? "1" : undefined}
+        data-analytics-origin={analyticsCfg ? (analyticsCfg.analyticsOrigin ?? "") : undefined}
+        data-share-slug={analyticsCfg ? (analyticsCfg.shareSlug ?? "") : undefined}
+        data-website-id={analyticsCfg ? (analyticsCfg.websiteId ?? "") : undefined}
+        data-analytics-scripts={
+          analyticsCfg && analyticsCfg.scripts.length > 0
+            ? JSON.stringify(analyticsCfg.scripts)
+            : undefined
+        }
+        data-cache-ttl={analyticsCfg ? String(analyticsCfg.cacheTtlMs) : undefined}
+      >
+        {(links.length > 0 || rssHref || sitemapHref) && (
+          <nav class="folio-footer-links" aria-label={folioT(Astro.locals, "folio.nav.label")}>
+            {links.map(({ href, label, icon, external }) => (
+              <a
+                class="folio-footer-link"
+                href={href}
+                target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}
+              >
+                {icon && (
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                    <use href={iconHref(icon)} />
+                  </svg>
+                )}
+                <span>{label}</span>
+              </a>
+            ))}
+            {rssHref && (
+              <a class="folio-footer-link" href={rssHref} target="_blank" rel="noopener noreferrer">
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <use href={iconHref("rss")} />
+                </svg>
+                <span>{folioT(Astro.locals, "folio.footer.rss")}</span>
+              </a>
+            )}
+            {sitemapHref && (
+              <a
+                class="folio-footer-link"
+                href={sitemapHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <use href={iconHref("sitemap")} />
+                </svg>
+                <span>{folioT(Astro.locals, "folio.footer.sitemap")}</span>
+              </a>
+            )}
+          </nav>
+        )}
+
+        {socials.length > 0 && (
+          <div class="folio-footer-socials">
+            {socials.map(({ href, label, icon, external }) => (
+              <a
+                href={href}
+                aria-label={label}
+                title={label}
+                rel={external ? "noopener noreferrer" : undefined}
+                target={external ? "_blank" : undefined}
+                class="sl-flex"
+              >
+                {icon ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <use href={iconHref(icon)} />
+                  </svg>
+                ) : (
+                  <span>{label}</span>
+                )}
+              </a>
+            ))}
+          </div>
+        )}
+
+        {(footerCfg.copyright || footerCfg.brand || footerCfg.poweredBy) && (
+          <p class="folio-footer-copy">
+            {(footerCfg.copyright || footerCfg.brand) && (
+              <span class="folio-footer-copy-item">
+                {footerCfg.copyright ? (
+                  <span>{footerCfg.copyright}</span>
+                ) : (
+                  <>
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      role="img"
+                      aria-label="Copyright"
+                    >
+                      <use href={iconHref("copyright")} />
+                    </svg>
+                    <span>
+                      <span data-footer-year>{year}</span>{" "}
+                      {brandHref ? (
+                        <a class="folio-footer-brand" href={brandHref}>
+                          {footerCfg.brand?.label}
+                        </a>
+                      ) : (
+                        <span class="folio-footer-brand">{footerCfg.brand?.label}</span>
+                      )}
+                    </span>
+                  </>
+                )}
+              </span>
+            )}
+            {(footerCfg.copyright || footerCfg.brand) && footerCfg.poweredBy && (
+              <span class="folio-footer-sep" aria-hidden="true">
+                |
+              </span>
+            )}
+            {footerCfg.poweredBy && (
+              <span>
+                Powered by{" "}
+                {footerCfg.poweredBy.href ? (
+                  <a
+                    class="folio-footer-brand"
+                    href={footerCfg.poweredBy.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {footerCfg.poweredBy.label}
+                  </a>
+                ) : (
+                  <span class="folio-footer-brand">{footerCfg.poweredBy.label}</span>
+                )}
+              </span>
+            )}
+          </p>
+        )}
+
+        {showStatsBlock && (
+          <div class="folio-footer-stats" aria-live="polite">
+            {showViews && (
+              <span class="folio-footer-stat">
+                <span class="folio-footer-stat-label">
+                  {folioT(Astro.locals, "folio.footer.views")}
+                </span>
+                <span class="folio-footer-stat-value" data-umami-pageviews>
+                  —
+                </span>
+              </span>
+            )}
+            {showOnline && (
+              <span class="folio-footer-stat">
+                <span class="folio-footer-stat-label">
+                  {folioT(Astro.locals, "folio.footer.online")}
+                </span>
+                <span class="folio-footer-stat-value" data-umami-online>
+                  —
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+
+        {hasExtraSlot && (
+          <div class="folio-footer-extra">
+            <slot />
+          </div>
+        )}
+      </div>
+    </footer>
+  )
+}
+
+<script>
+  let footerYearBound = false;
+  let analyticsBooted = false;
+
+  function syncFooterYear(): void {
+    const currentYear = String(new Date().getFullYear());
+    for (const el of document.querySelectorAll<HTMLElement>("[data-footer-year]")) {
+      el.textContent = currentYear;
+    }
+  }
+
+  async function bootFolioFooterAnalytics(): Promise<void> {
+    if (analyticsBooted) return;
+    if (!document.querySelector("[data-folio-analytics]")) return;
+    analyticsBooted = true;
+    const { initFolioFooterAnalytics } = await import("../lib/umami-stats.js");
+    initFolioFooterAnalytics();
+  }
+
+  syncFooterYear();
+  void bootFolioFooterAnalytics();
+  if (!footerYearBound) {
+    footerYearBound = true;
+    document.addEventListener("astro:page-load", () => {
+      syncFooterYear();
+      if (!analyticsBooted) void bootFolioFooterAnalytics();
+    });
+  }
+</script>
+
+<style>
+  .folio-footer {
+    margin-block-start: auto;
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .folio-footer::before {
+    content: "";
+    display: block;
+    block-size: 2.5rem;
+    border-block-end: 1px solid var(--sl-color-hairline);
+  }
+
+  .folio-footer-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "links"
+      "socials"
+      "stats"
+      "copy"
+      "extra";
+    gap: 0.85rem 1rem;
+    align-items: center;
+    padding: 1.25rem var(--sl-content-pad-x, 1rem);
+  }
+
+  .folio-footer-links {
+    grid-area: links;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7rem 1.25rem;
+    white-space: nowrap;
+  }
+
+  .folio-footer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .folio-footer-link:hover,
+  .folio-footer-link:focus-visible {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-footer-link svg,
+  .folio-footer-socials svg {
+    flex: none;
+  }
+
+  .folio-footer-socials {
+    grid-area: socials;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+
+  .folio-footer-socials a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .folio-footer-socials a:hover,
+  .folio-footer-socials a:focus-visible {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-footer-copy {
+    grid-area: copy;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem 0.5rem;
+    margin: 0;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .folio-footer-copy-item {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    max-width: 100%;
+  }
+
+  .folio-footer-sep {
+    opacity: 0.55;
+  }
+
+  .folio-footer-brand {
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .folio-footer-brand:hover,
+  .folio-footer-brand:focus-visible {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-footer-stats {
+    grid-area: stats;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem 1.25rem;
+    line-height: 1.35;
+  }
+
+  .folio-footer-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .folio-footer-stat-label {
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-footer-stat-value {
+    display: inline-block;
+    min-inline-size: 2.2ch;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-color-gray-2);
+  }
+
+  .folio-footer-extra {
+    grid-area: extra;
+  }
+
+  @media (min-width: 48rem) {
+    .folio-footer-grid {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "links socials"
+        "copy stats"
+        "extra extra";
+      column-gap: 1.5rem;
+      row-gap: 0.85rem;
+    }
+
+    .folio-footer-copy,
+    .folio-footer-links {
+      justify-content: start;
+      text-align: start;
+    }
+
+    .folio-footer-socials,
+    .folio-footer-stats {
+      justify-content: end;
+      text-align: end;
+    }
+  }
+
+  @media print {
+    .folio-footer {
+      display: none !important;
+    }
+  }
+</style>

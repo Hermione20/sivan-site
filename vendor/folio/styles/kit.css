@@ -1,0 +1,3524 @@
+@import "./select-dropdown.css";
+
+/* ============================================================
+   kit.css — 组件库样式（src/components/kit/*）
+   来源：Starlight Folio celestial-docs.css 组件片段，主题变量映射为
+   本站 --sl-color-*（明暗自动适配）；Accordion 为本站新写。
+   组件语义速查：BilibiliCard/BilibiliVideo/GitHubCard/Preview/
+   PropsTable/YouTubeVideo/EncryptedContent/Tabs/Steps/Badge/
+   LinkCard/FileTree/Accordion —— 用法见 docs/Components.mdx
+   ============================================================ */
+
+:root {
+  /* 组件设计系统桥接（统一收口至 palette.css 的 --sl-color-* 与 starlight-custom.css 的 --folio-*） */
+  --folio-kit-background: var(--sl-color-bg);
+  --folio-kit-foreground: var(--sl-color-fg);
+  --folio-kit-card: var(--sl-color-bg);
+  --folio-kit-card-foreground: var(--sl-color-fg);
+  --folio-kit-muted: var(--sl-color-gray-6);
+  --folio-kit-muted-foreground: var(--sl-color-gray-3);
+  --folio-kit-secondary: var(--sl-color-gray-6);
+  --folio-kit-secondary-foreground: var(--sl-color-fg);
+  --folio-kit-accent: var(--sl-color-gray-6);
+  --folio-kit-accent-foreground: var(--sl-color-fg);
+  --folio-kit-border: var(--sl-color-gray-5);
+  --folio-kit-ring: var(--sl-color-text-accent);
+  /* 语义色统一走项目调色板（消除异质 oklch 固定色） */
+  --folio-kit-primary: var(--sl-color-accent);
+  --folio-kit-info: var(--sl-color-blue);
+  --folio-kit-error: var(--sl-color-red);
+  --folio-kit-success: var(--sl-color-green);
+  --folio-kit-gold: var(--sl-color-accent);
+  --folio-kit-idea: var(--sl-color-orange);
+  --folio-kit-radius: var(--folio-radius-md, 8px);
+  --folio-kit-font-sans: var(--sl-font);
+  --folio-kit-font-mono: var(--sl-font-mono);
+}
+
+.folio-article a.folio-button::after,
+.folio-article a.folio-card::after,
+.folio-article a.folio-dropdown-item::after,
+.folio-article a.folio-github-card::after,
+.folio-article a.folio-bili-card::after,
+.folio-card a::after,
+.folio-btn a::after,
+.folio-heading-anchor::after,
+.folio-breadcrumb a::after,
+.folio-pagination a::after,
+.folio-callout a::after,
+.folio-tabs a::after,
+.folio-accordion a::after,
+.folio-code a::after,
+.folio-step a::after,
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) > a::after,
+.starlight-aside a::after {
+  content: none;
+}
+
+/* —— 卡片组件统一视觉与 Hover（GitHubCard / BilibiliCard / LinkCard） ——
+   对齐本站 Lovable 暖色纸面设计系统（palette.css + starlight-custom.css）：
+   - 常态：页面同色底 --sl-color-bg + 1px --sl-color-gray-5 边框 + --folio-radius-md(8px)，无阴影
+   - Hover：暖灰微浮底（gray-6 65%）+ 降饱和靛蓝描边（text-accent 55%）+ 标题与尾标变强调色并微移
+   - 无层级定义：在正文与独立打印壳（/print）下表现一致，避免 @layer 被无层基础规则压死 */
+.folio-article a.folio-github-card,
+a.folio-github-card,
+.folio-article a.folio-bili-card,
+a.folio-bili-card,
+.sl-link-card {
+  position: relative;
+  box-sizing: border-box !important;
+  margin: 0;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg, #ffffff);
+  color: var(--sl-color-fg, #1e1d1a);
+  box-shadow: none;
+  text-decoration: none !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  transition:
+    background-color 180ms var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color 180ms var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.folio-article a.folio-github-card:hover,
+a.folio-github-card:hover,
+.folio-article a.folio-bili-card:hover,
+a.folio-bili-card:hover,
+.sl-link-card:hover {
+  background: color-mix(in srgb, var(--sl-color-gray-6, #eeece7) 65%, var(--sl-color-bg, #ffffff));
+  border-color: color-mix(
+    in srgb,
+    var(--sl-color-text-accent, #5064a5) 55%,
+    var(--sl-color-gray-5, #dcd9d0)
+  );
+  text-decoration: none !important;
+}
+
+a.folio-github-card:focus-visible,
+a.folio-bili-card:focus-visible,
+.sl-link-card:has(a:focus-visible) {
+  outline: 2px solid var(--sl-color-accent, #5064a5);
+  outline-offset: 2px;
+}
+
+/* —— GitHubCard（githubCard 构建器；整卡链接，标题 owner/repo） —— */
+.folio-article a.folio-github-card,
+a.folio-github-card {
+  display: block;
+  width: 100%;
+  max-width: 100% !important;
+  padding: 1rem;
+}
+
+.folio-github-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 !important;
+}
+
+.folio-github-card-head::after {
+  content: "";
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-inline-start: auto;
+  background-color: var(--sl-color-gray-3, #635f54);
+  opacity: 0.75;
+  transition:
+    background-color 180ms var(--folio-ease-out, ease),
+    opacity 180ms var(--folio-ease-out, ease),
+    transform 180ms var(--folio-ease-out, ease);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.folio-github-card-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--sl-font-mono, var(--folio-kit-font-mono));
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--sl-color-white, #1e1d1a);
+  transition: color 180ms var(--folio-ease-out, ease);
+}
+
+a.folio-github-card:hover .folio-github-card-name {
+  color: var(--sl-color-text-accent, #5064a5);
+}
+
+a.folio-github-card:hover .folio-github-card-head::after {
+  background-color: var(--sl-color-text-accent, #5064a5);
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+.folio-github-card-icon {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.folio-github-card-desc {
+  display: block;
+  margin: 0.4rem 0 0 !important;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.folio-github-card-desc:empty {
+  display: none;
+}
+
+.folio-github-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+  margin: 0.625rem 0 0 !important;
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.folio-github-card-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.folio-github-card-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+}
+
+.folio-github-card-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.folio-github-card-stat .folio-github-card-icon {
+  width: 1em;
+  height: 1em;
+}
+
+/* —— Bilibili 链接卡片（封面在左 16:9 + 标题/简介/UP主） —— */
+.folio-article a.folio-bili-card,
+a.folio-bili-card {
+  display: grid;
+  grid-template-columns: min(168px, 35%) minmax(0, 1fr);
+  gap: 0.875rem;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 0.75rem;
+}
+
+@media (max-width: 30rem) {
+  .folio-article a.folio-bili-card,
+  a.folio-bili-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+.folio-bili-card-cover {
+  position: relative;
+  display: block;
+  align-self: start;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--folio-radius-sm, 6px);
+  overflow: hidden;
+  background: var(--sl-color-gray-6, #eeece7);
+}
+
+.folio-bili-card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.folio-bili-card-duration {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: color-mix(in oklab, #000 72%, transparent);
+  color: #fff;
+  font-family: var(--folio-kit-font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.folio-bili-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.folio-bili-card-title {
+  margin: 0 !important;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--sl-color-white, #1e1d1a);
+  overflow-wrap: anywhere;
+  transition: color 180ms var(--folio-ease-out, ease);
+}
+
+a.folio-bili-card:hover .folio-bili-card-title {
+  color: var(--sl-color-text-accent, #5064a5);
+}
+
+.folio-bili-card-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--folio-kit-muted-foreground);
+}
+
+.folio-bili-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+  font-size: 0.8125rem;
+  color: var(--folio-kit-muted-foreground);
+}
+
+.folio-bili-card-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.folio-bili-card-avatar {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.folio-bili-card-source {
+  flex: none;
+  font-family: var(--sl-font-mono, var(--folio-kit-font-mono));
+  font-size: 0.75rem;
+  transition: color 180ms var(--folio-ease-out, ease);
+}
+
+/* 卡片自身为 grid 容器，全局外链箭头 ::after 会掉到新行；
+   箭头改为内联在 ID 角标文字右侧 */
+.folio-bili-card-source::after {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.25em;
+  vertical-align: -0.08em;
+  background-color: currentColor;
+  opacity: 0.75;
+  transition:
+    opacity 180ms var(--folio-ease-out, ease),
+    transform 180ms var(--folio-ease-out, ease);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+a.folio-bili-card:hover .folio-bili-card-source {
+  color: var(--sl-color-text-accent, #5064a5);
+}
+
+a.folio-bili-card:hover .folio-bili-card-source::after {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+@media (max-width: 30rem) {
+  .folio-bili-card-cover {
+    /* 窄屏封面在顶部，占满卡片宽度 */
+    order: -1;
+  }
+}
+
+/* ---- 视频嵌入 Facade（Bilibili / YouTube）：16:9 封面占位 + 播放键 + 题注与 ID 角标 ---- */
+.folio-video {
+  margin: 1rem auto;
+  width: 100%;
+  max-width: 800px;
+  box-sizing: border-box;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.folio-video-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-gray-6, #eeece7);
+  overflow: hidden;
+}
+
+.folio-video-stage:has(.folio-video-player) {
+  display: block;
+}
+
+.folio-video-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  margin: 0 !important;
+  transition: transform 280ms var(--folio-ease-out, ease);
+}
+
+.folio-video-stage:hover .folio-video-cover {
+  transform: scale(1.02);
+}
+
+.folio-video-player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.folio-video-play {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0 !important;
+  padding: 0;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-full, 9999px);
+  background: color-mix(in srgb, var(--sl-color-bg, #ffffff) 90%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: var(--sl-shadow-md);
+  cursor: pointer;
+  transition:
+    transform 180ms var(--folio-ease-out, ease),
+    background-color 180ms var(--folio-ease-out, ease),
+    border-color 180ms var(--folio-ease-out, ease);
+}
+
+.folio-video-play:hover:not(:disabled) {
+  transform: scale(1.06);
+  background: var(--sl-color-bg, #ffffff);
+  border-color: var(--sl-color-text-accent, #5064a5);
+}
+
+.folio-video-play:focus-visible {
+  outline: 2px solid var(--sl-color-accent, #5064a5);
+  outline-offset: 2px;
+}
+
+.folio-video-play:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.folio-video-play-icon {
+  width: 0;
+  height: 0;
+  margin-left: 0.25rem;
+  border-style: solid;
+  border-width: 0.65rem 0 0.65rem 1.05rem;
+  border-color: transparent transparent transparent var(--sl-color-text-accent, #5064a5);
+}
+
+.folio-video-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.5rem 0 0 !important;
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.folio-video-title {
+  min-width: 0;
+  color: var(--sl-color-white, #1e1d1a);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.folio-video-source {
+  flex: none;
+  font-family: var(--sl-font-mono, var(--folio-kit-font-mono));
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3, #635f54);
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: color 180ms var(--folio-ease-out, ease);
+}
+
+.folio-video-source::after {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.25em;
+  vertical-align: -0.08em;
+  background-color: currentColor;
+  opacity: 0.75;
+  transition:
+    opacity 180ms var(--folio-ease-out, ease),
+    transform 180ms var(--folio-ease-out, ease);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10'/%3E%3Cpath d='M7 17 17 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.folio-video-source:hover {
+  color: var(--sl-color-text-accent, #5064a5);
+  text-decoration: none !important;
+}
+
+.folio-video-source:hover::after {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+
+@media print {
+  .folio-video-stage {
+    display: none !important;
+  }
+}
+
+/* ---- 加密解锁门（色/圆角全部取站点 --sl-color-* / --folio-radius-* token） ---- */
+.folio-encrypted-content:not([hidden]) {
+  /* 解密后的正文恢复排版（外层 .folio-article 已提供） */
+}
+
+.folio-encrypted-gate {
+  /* 与答案块同源：前景 tint 叠页面底，明暗自动适配 */
+  --gate-bg: color-mix(in srgb, var(--sl-color-fg) 6%, var(--sl-color-bg));
+  --gate-border: color-mix(in srgb, var(--sl-color-fg) 14%, transparent);
+  max-width: 26rem;
+  margin: 3rem auto;
+  padding: 1.75rem 1.5rem;
+  border: 1px solid var(--gate-border);
+  border-radius: var(--folio-radius-lg);
+  background: var(--gate-bg);
+  text-align: center;
+  box-sizing: border-box !important;
+}
+
+.folio-encrypted-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--folio-radius-full);
+  background: color-mix(in srgb, var(--sl-color-text-accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sl-color-text-accent) 32%, transparent);
+  color: var(--sl-color-text-accent);
+}
+
+.folio-encrypted-seal-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.folio-encrypted-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.folio-encrypted-title {
+  margin: 0.875rem 0 0.25rem;
+  font-family: inherit;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--sl-color-white);
+}
+
+.folio-encrypted-desc {
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--sl-color-gray-3);
+}
+
+.folio-encrypted-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.folio-encrypted-field {
+  position: relative;
+}
+
+.folio-encrypted-input {
+  width: 100%;
+  box-sizing: border-box !important;
+  padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+  border: 1px solid var(--gate-border);
+  border-radius: var(--folio-radius-sm);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-fg);
+  font: inherit;
+  font-size: 0.875rem;
+  transition: border-color 150ms ease;
+}
+
+.folio-encrypted-input::placeholder {
+  color: var(--sl-color-gray-4);
+}
+
+.folio-encrypted-input:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 1px;
+}
+
+.folio-encrypted-eye {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.375rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--folio-radius-xs);
+  background: transparent;
+  color: var(--sl-color-gray-3);
+  cursor: pointer;
+}
+
+.folio-encrypted-eye:hover {
+  color: var(--sl-color-fg);
+}
+
+.folio-encrypted-eye:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 1px;
+}
+
+.folio-encrypted-eye:not([aria-pressed="true"]) .folio-encrypted-icon-hide,
+.folio-encrypted-eye[aria-pressed="true"] .folio-encrypted-icon-show {
+  display: none;
+}
+
+.folio-encrypted-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: var(--folio-radius-sm);
+  background: var(--sl-color-bg-accent);
+  color: var(--sl-color-text-invert);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.folio-encrypted-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sl-color-bg-accent) 85%, var(--sl-color-text-invert));
+}
+
+.folio-encrypted-submit:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+
+.folio-encrypted-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.folio-encrypted-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.875rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--folio-radius-sm);
+  background: var(--sl-color-blue-low);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--sl-color-fg);
+  text-align: start;
+}
+
+.folio-encrypted-hint-icon {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.15rem;
+  color: var(--sl-color-blue);
+}
+
+.folio-encrypted-error {
+  margin: 0.625rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--sl-color-red);
+}
+
+/* ============================================================
+   3b. TypeTable（参数契约表格，原生 details 折叠，零 JS）
+   ============================================================ */
+.folio-type-table {
+  display: flex;
+  flex-direction: column;
+  margin-block: 1rem;
+  padding: 0.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+  overflow: hidden;
+  font-size: 0.875rem;
+}
+
+.folio-type-table-head {
+  display: flex;
+  align-items: center;
+  padding: 0.375rem 0.75rem;
+  color: var(--sl-color-gray-3);
+  font-weight: 500;
+}
+
+.folio-type-table-head > span:first-child {
+  width: 40%;
+}
+
+.folio-type-table-head > span:last-child {
+  flex: 1;
+}
+
+.folio-type-table-item {
+  border-top: 1px solid var(--sl-color-gray-5);
+}
+
+.folio-type-table-head + .folio-type-table-item {
+  border-top: 0;
+}
+
+.folio-type-table-item summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--folio-radius-sm, 6px);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: background-color 180ms var(--folio-ease-out, ease);
+}
+
+.folio-type-table-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.folio-type-table-item summary:hover {
+  background: color-mix(in srgb, var(--sl-color-gray-6) 65%, var(--sl-color-bg));
+}
+
+.folio-type-table-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 40%;
+  min-width: 0;
+}
+
+.folio-type-table-name {
+  font-family: var(--sl-font-mono);
+  font-weight: 600;
+  color: var(--sl-color-white);
+  overflow-wrap: anywhere;
+}
+
+.folio-type-table-item[data-deprecated] .folio-type-table-name {
+  text-decoration: line-through;
+  color: var(--sl-color-gray-3);
+}
+
+.folio-type-table-star {
+  color: var(--sl-color-red);
+  font-weight: 700;
+}
+
+.folio-type-table-deprecated {
+  font-size: 0.6875rem;
+  padding: 0.0625rem 0.375rem;
+  border-radius: var(--folio-radius-full, 9999px);
+  border: 1px solid var(--sl-color-red);
+  color: var(--sl-color-red);
+}
+
+.folio-type-table-type {
+  flex: 1;
+  font-family: var(--folio-kit-font-mono);
+  font-size: 0.8125rem;
+  color: var(--folio-kit-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.folio-type-table-chevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--folio-kit-muted-foreground);
+  transition: transform 150ms ease;
+}
+
+.folio-type-table-item[open] .folio-type-table-chevron {
+  transform: rotate(180deg);
+}
+
+.folio-type-table-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
+.folio-type-table-desc {
+  line-height: 1.6;
+  color: var(--folio-kit-muted-foreground);
+}
+
+.folio-type-table-kv {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.folio-type-table-key {
+  flex: none;
+  width: 4.5rem;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--folio-kit-muted-foreground);
+}
+
+.folio-type-table-value {
+  font-family: var(--folio-kit-font-mono);
+  font-size: 0.8125rem;
+  color: var(--folio-kit-foreground);
+  overflow-wrap: anywhere;
+}
+
+.folio-type-table-value-link {
+  text-decoration: none;
+}
+
+.folio-type-table-value-link:hover .folio-type-table-value {
+  color: var(--folio-kit-accent-foreground);
+  text-decoration: underline;
+}
+
+/* ===== Accordion（本站新写；独立语义，不参与答案计数） ===== */
+.kit-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  list-style: none;
+  margin-block: 1rem;
+  padding: 0;
+}
+
+.kit-accordion-item {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+  overflow: hidden;
+}
+
+.kit-accordion-item > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.625rem 1rem;
+  font-weight: 600;
+  color: var(--sl-color-fg);
+  cursor: pointer;
+  list-style: none;
+}
+
+.kit-accordion-item > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* 左侧箭头：与答案块同族 SVG mask（闭合 › / 展开 ˅），钉死 core 的 open 旋转 */
+.kit-accordion-item > summary::before {
+  content: "";
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  transform: none !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.kit-accordion-item[open] > summary::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.kit-accordion-item > summary:hover {
+  background: color-mix(in srgb, var(--sl-color-gray-6) 65%, var(--sl-color-bg));
+}
+
+.kit-accordion-item[open] > summary {
+  border-block-end: 1px solid var(--sl-color-gray-5);
+}
+
+.kit-accordion-item-body {
+  padding: 0.75rem 1rem;
+  color: var(--sl-color-fg);
+}
+
+/* ===== Kbd（平台感知按键；.kit-kbd 为组件，裸 <kbd> 为 .md 内联 HTML 通用） ===== */
+.kit-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.kit-kbd.is-size-sm .kit-kbd-key,
+.is-size-sm kbd {
+  font-size: 0.78em;
+}
+
+.kit-kbd.is-size-lg .kit-kbd-key,
+.is-size-lg kbd {
+  font-size: 1em;
+  padding: 0.1em 0.6em;
+}
+
+.kit-kbd-key,
+.sl-markdown-content :not(pre) > kbd:not(.kit-kbd-key) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.5em;
+  min-width: 1.5em;
+  margin-inline: 0.12em;
+  padding: 0 0.5em;
+  font-family: var(--sl-font-mono, var(--folio-kit-font-mono));
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--sl-color-fg);
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-xs, 4px);
+  box-shadow: 0 1px 0 0 var(--sl-color-gray-5);
+}
+
+.kit-kbd-separator {
+  color: var(--sl-color-gray-3);
+  font-size: 0.85em;
+}
+
+.kit-kbd-fallback {
+  color: var(--sl-color-gray-3);
+}
+
+/* ===== CodeBlock（移植 Starlight Folio folio-code 家族） ===== */
+/* 折叠后浮现的展开按钮（.folio-layout 作用域提升特异性，避免被 .folio-btn 的 display 覆盖） */
+.folio-layout .folio-sidebar-expand {
+  display: none;
+  position: fixed;
+  top: calc(1rem + var(--folio-kit-docs-row-1));
+  inset-inline-start: 1rem;
+  z-index: 30;
+}
+
+/* 组件内链接：禁止下划线 / 箭头（卡片、按钮、标题锚点、面包屑、分页、
+   文件树、callout、tabs、accordion、代码块、steps、Starlight aside 与标题锚点） */
+.folio-article a.folio-button,
+.folio-article a.folio-card,
+.folio-article a.folio-dropdown-item,
+.folio-card,
+.folio-card a,
+.folio-btn,
+.folio-btn a,
+.folio-heading-anchor,
+.folio-breadcrumb a,
+.folio-pagination a,
+.folio-callout a,
+.folio-tabs a,
+.folio-accordion a,
+.folio-code a,
+.folio-step a,
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) > a {
+  text-decoration: none;
+}
+
+.folio-article a.folio-button::after,
+.folio-article a.folio-card::after,
+.folio-article a.folio-dropdown-item::after,
+.folio-article a.folio-github-card::after,
+.folio-article a.folio-bili-card::after,
+.folio-card a::after,
+.folio-btn a::after,
+.folio-heading-anchor::after,
+.folio-breadcrumb a::after,
+.folio-pagination a::after,
+.folio-callout a::after,
+.folio-tabs a::after,
+.folio-accordion a::after,
+.folio-code a::after,
+.folio-step a::after,
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) > a::after,
+.starlight-aside a::after {
+  content: none;
+}
+
+/* ============================================================
+   5. 通用按钮
+   ============================================================ */
+.folio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem;
+  border: none;
+  border-radius: calc(var(--folio-kit-radius) - 2px);
+  background: none;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 100ms ease,
+    color 100ms ease;
+}
+
+.folio-btn:focus-visible {
+  outline: 2px solid var(--folio-kit-ring);
+  outline-offset: 1px;
+}
+
+.folio-btn-ghost:hover {
+  background: var(--folio-kit-accent);
+  color: var(--folio-kit-accent-foreground);
+}
+
+.folio-btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* —— CodeBlock（Snippet 风格：header 条 + tabs + hover 复制按钮） —— */
+.folio-code {
+  margin-block: 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  overflow: hidden;
+  background: var(--sl-color-gray-6);
+}
+
+.folio-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-gray-6);
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-3);
+}
+
+.folio-code-filename {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folio-code-filename-icon {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.folio-code-lang {
+  padding-inline: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.folio-code-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.folio-code-tab {
+  flex-shrink: 0;
+  padding: 0.25rem 0.55rem;
+  border: none;
+  border-radius: var(--folio-radius-sm, 6px);
+  background: transparent;
+  color: var(--folio-kit-muted-foreground);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition:
+    color 100ms ease,
+    box-shadow 100ms ease;
+}
+
+.folio-code-tab:hover {
+  color: var(--folio-kit-foreground);
+}
+
+.folio-code-tab[data-active="true"] {
+  background: transparent;
+  color: var(--folio-kit-foreground);
+  border-radius: 0;
+  box-shadow: inset 0 -2px 0 var(--sl-color-accent, #5064a5);
+}
+
+.folio-code-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: none;
+  background: transparent;
+  border-radius: var(--folio-kit-radius);
+  color: var(--folio-kit-muted-foreground);
+  /* Snippet：hover 组时浮现，键盘聚焦可见；无 hover 设备始终可见 */
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    background-color 100ms ease,
+    color 100ms ease;
+}
+
+.folio-code:hover .folio-code-copy,
+.folio-code:focus-within .folio-code-copy,
+.folio-code-copy:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .folio-code-copy {
+    opacity: 1;
+  }
+}
+
+.folio-code-copy:hover {
+  background: var(--folio-kit-accent);
+  color: var(--folio-kit-accent-foreground);
+}
+
+.folio-code-copy svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.folio-code-pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  font-family: var(--folio-kit-font-mono);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--folio-kit-foreground);
+}
+
+.folio-code-panel[data-active="false"] {
+  display: none;
+}
+
+/* ===== Mermaid（remark-mermaid 容器 + 工具栏 + 全屏 + 缩放平移） ===== */
+/* ============================================================
+   Mermaid 图表（remark-mermaid 容器 + 缩放/平移/复制工具栏）
+   ============================================================ */
+.folio-mermaid {
+  position: relative;
+  margin-block: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+  overflow: hidden;
+}
+
+.folio-mermaid-viewport {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none; /* 拖动平移时防止选中图表文本 */
+  touch-action: none; /* 让指针拖动接管（不做浏览器默认滚动/缩放） */
+  padding: 1.25rem 1.5rem; /* 画布留白 */
+}
+
+.folio-mermaid-viewport.is-panning {
+  cursor: grabbing;
+}
+
+/* svg 直接铺满视口宽度，高度随 viewBox 宽高比自适应（不固定尺寸）；
+   overflow: visible 让放大/平移后的内容溢出 svg 盒仍可见（由视口裁剪） */
+.folio-mermaid-viewport > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
+.folio-mermaid-viewport > svg a {
+  text-decoration: none;
+}
+
+/* —— 分图类型主题修正：mermaid 内联样式以 !important
+   边界接管，具体值由渲染时注入的 --folio-kit-mmd-* scoped 变量提供 —— */
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  text,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .label,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .nodeLabel {
+  color: var(--folio-kit-mmd-text) !important;
+  fill: var(--folio-kit-mmd-text) !important;
+}
+
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .node
+  .label,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .node
+  .nodeLabel,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .node
+  foreignObject,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .node
+  foreignObject
+  span,
+.folio-mermaid
+  svg:not(.mindmapDiagram):not([aria-roledescription="journey"]):not(
+    [aria-roledescription="timeline"]
+  ):not([aria-roledescription="gitGraph"]):not([aria-roledescription="kanban"]):not(
+    [aria-roledescription="classDiagram"]
+  )
+  .node
+  foreignObject
+  p {
+  color: var(--folio-kit-mmd-node-text) !important;
+  fill: var(--folio-kit-mmd-node-text) !important;
+}
+
+.folio-mermaid svg .flowchart-link,
+.folio-mermaid svg .edgePath path,
+.folio-mermaid svg .messageLine0,
+.folio-mermaid svg .messageLine1,
+.folio-mermaid svg .actor-line,
+.folio-mermaid svg .loopLine,
+.folio-mermaid svg .relation,
+.folio-mermaid svg .transition,
+.folio-mermaid svg .axis path,
+.folio-mermaid svg .axis line,
+.folio-mermaid svg .tick line,
+.folio-mermaid svg .grid line {
+  stroke: var(--folio-kit-mmd-line) !important;
+}
+
+.folio-mermaid svg .arrowheadPath {
+  fill: var(--folio-kit-mmd-line) !important;
+}
+
+/* 边标签底片与画布同底 */
+.folio-mermaid svg .edgeLabel rect,
+.folio-mermaid svg .edgeLabel .label-container,
+.folio-mermaid svg .edgeLabel p,
+.folio-mermaid svg .edgeLabel span {
+  background: var(--folio-kit-mmd-bg);
+}
+
+.folio-mermaid svg .edgeLabel span,
+.folio-mermaid svg .edgeLabel text,
+.folio-mermaid svg .edgeLabel p {
+  color: var(--folio-kit-mmd-text) !important;
+  fill: var(--folio-kit-mmd-text) !important;
+}
+
+/* Mindmap：深度 HSL 填充可能失去对比，统一到节点/线条令牌 */
+.folio-mermaid svg.mindmapDiagram .edgePaths path,
+.folio-mermaid svg.mindmapDiagram .edge,
+.folio-mermaid svg.mindmapDiagram [class*="section-edge"],
+.folio-mermaid svg.mindmapDiagram .node-line- {
+  stroke: var(--folio-kit-mmd-line) !important;
+}
+
+.folio-mermaid svg.mindmapDiagram .mindmap-node > .node-bkg,
+.folio-mermaid svg.mindmapDiagram .mindmap-node > .label-container,
+.folio-mermaid svg.mindmapDiagram .mindmap-node > circle,
+.folio-mermaid svg.mindmapDiagram .mindmap-node > path,
+.folio-mermaid svg.mindmapDiagram .mindmap-node > rect,
+.folio-mermaid svg.mindmapDiagram .mindmap-node > polygon {
+  fill: var(--folio-kit-mmd-node-bg) !important;
+  stroke: var(--folio-kit-mmd-line) !important;
+}
+
+.folio-mermaid svg.mindmapDiagram .mindmap-node .nodeLabel,
+.folio-mermaid svg.mindmapDiagram .mindmap-node text {
+  color: var(--folio-kit-mmd-node-text) !important;
+  fill: var(--folio-kit-mmd-node-text) !important;
+}
+
+/* Journey：区段/任务底色与文字配对 */
+.folio-mermaid svg[aria-roledescription="journey"] rect.journey-section,
+.folio-mermaid svg[aria-roledescription="journey"] .journey-section > rect {
+  fill: var(--folio-kit-mmd-journey-section-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="journey"] .journey-section text,
+.folio-mermaid svg[aria-roledescription="journey"] .journey-section .label,
+.folio-mermaid svg[aria-roledescription="journey"] .journey-section span {
+  color: var(--folio-kit-mmd-journey-section-text) !important;
+  fill: var(--folio-kit-mmd-journey-section-text) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="journey"] rect.task,
+.folio-mermaid svg[aria-roledescription="journey"] .task > rect {
+  fill: var(--folio-kit-mmd-journey-task-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="journey"] .task text,
+.folio-mermaid svg[aria-roledescription="journey"] .task .label,
+.folio-mermaid svg[aria-roledescription="journey"] .task span {
+  color: var(--folio-kit-mmd-journey-task-text) !important;
+  fill: var(--folio-kit-mmd-journey-task-text) !important;
+}
+
+/* Timeline */
+.folio-mermaid svg[aria-roledescription="timeline"] .timeline-node .node-bkg {
+  fill: var(--folio-kit-mmd-timeline-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="timeline"] .timeline-node text,
+.folio-mermaid svg[aria-roledescription="timeline"] > text,
+.folio-mermaid svg[aria-roledescription="timeline"] .timeline-node .nodeLabel,
+.folio-mermaid svg[aria-roledescription="timeline"] .timeline-node span {
+  color: var(--folio-kit-mmd-timeline-text) !important;
+  fill: var(--folio-kit-mmd-timeline-text) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="timeline"] .timeline-node [class^="node-line"],
+.folio-mermaid svg[aria-roledescription="timeline"] .lineWrapper line {
+  stroke: var(--folio-kit-mmd-line) !important;
+}
+
+/* Git Graph：分支/提交标签底色 */
+.folio-mermaid svg[aria-roledescription="gitGraph"] .branchLabelBkg,
+.folio-mermaid svg[aria-roledescription="gitGraph"] .commit-label-bkg {
+  background: var(--folio-kit-mmd-git-label-bg) !important;
+  fill: var(--folio-kit-mmd-git-label-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="gitGraph"] .branchLabel text,
+.folio-mermaid svg[aria-roledescription="gitGraph"] .branchLabel tspan,
+.folio-mermaid svg[aria-roledescription="gitGraph"] .commit-label {
+  color: var(--folio-kit-mmd-git-label-text) !important;
+  fill: var(--folio-kit-mmd-git-label-text) !important;
+}
+
+/* Kanban：列与卡片底色 */
+.folio-mermaid svg[aria-roledescription="kanban"] .cluster > rect {
+  fill: var(--folio-kit-mmd-kanban-col-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="kanban"] .node rect,
+.folio-mermaid svg[aria-roledescription="kanban"] .node polygon,
+.folio-mermaid svg[aria-roledescription="kanban"] .node path {
+  fill: var(--folio-kit-mmd-kanban-card-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="kanban"] .node .nodeLabel,
+.folio-mermaid svg[aria-roledescription="kanban"] .node foreignObject span,
+.folio-mermaid svg[aria-roledescription="kanban"] .node foreignObject p {
+  color: var(--folio-kit-mmd-kanban-card-text) !important;
+  fill: var(--folio-kit-mmd-kanban-card-text) !important;
+}
+
+/* 类图：关系标签底片与节点文字 */
+.folio-mermaid svg[aria-roledescription="classDiagram"] .edgeLabel .labelBkg {
+  background: var(--folio-kit-mmd-class-edge-bg) !important;
+  fill: var(--folio-kit-mmd-class-edge-bg) !important;
+}
+
+.folio-mermaid svg[aria-roledescription="classDiagram"] .edgeLabel .labelBkg p,
+.folio-mermaid svg[aria-roledescription="classDiagram"] .node .nodeLabel,
+.folio-mermaid svg[aria-roledescription="classDiagram"] .node foreignObject span,
+.folio-mermaid svg[aria-roledescription="classDiagram"] .node foreignObject p {
+  color: var(--folio-kit-mmd-class-edge-text) !important;
+  fill: var(--folio-kit-mmd-class-edge-text) !important;
+}
+
+/* 占位符（客户端渲染完成前） */
+.folio-mermaid-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 12rem;
+  padding: 1rem;
+  color: var(--folio-kit-muted-foreground);
+  font-size: 0.875rem;
+}
+
+.folio-mermaid-ph-spinner {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  border: 2px solid var(--folio-kit-border);
+  border-top-color: var(--folio-kit-primary);
+  animation: folio-mermaid-spin 0.8s linear infinite;
+}
+
+/* 工具栏（右上角操作按钮组，半透明毛玻璃胶囊） */
+.folio-mermaid-toolbar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 !important;
+  padding: 0.25rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md);
+  background: color-mix(in srgb, var(--sl-color-bg) 92%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: var(--sl-shadow-sm);
+}
+
+.folio-mermaid-toolbar .folio-mermaid-toolbar-btn {
+  margin: 0 !important;
+}
+
+@media print {
+  .folio-mermaid-toolbar {
+    display: none !important;
+  }
+}
+
+.folio-mermaid-toolbar-btn.folio-dropdown-trigger {
+  padding: 0.375rem;
+  border-radius: var(--folio-radius-sm, 6px);
+}
+
+.folio-mermaid-toolbar-caret {
+  display: inline-flex;
+  opacity: 0.6;
+}
+
+.folio-mermaid-toolbar-btn svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* 渲染失败兜底：展示错误信息 + 原始源码（可继续复制） */
+.folio-mermaid-error-box {
+  padding: 1rem 1.25rem;
+  font-family: var(--folio-kit-font-mono);
+}
+
+.folio-mermaid-error-head {
+  margin: 0 0 0.5rem;
+  color: var(--folio-kit-error, var(--sl-color-red));
+  font-family: var(--folio-kit-font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.folio-mermaid-error-src {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--folio-kit-border);
+  border-radius: var(--folio-kit-radius);
+  background: var(--folio-kit-background);
+  color: var(--folio-kit-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+}
+
+/* 全屏弹层（与 ImageZoom 交互一致：全屏遮罩 + 关闭按钮 + Escape/点遮罩退出；
+   对话框铺满视口，图表经 contain() 同时适配宽高并居中） */
+.folio-mermaid-fs {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  width: 100dvw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--folio-kit-background) 82%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  overflow: hidden;
+}
+
+.folio-mermaid-fs::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.folio-mermaid-fs-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem 1.75rem;
+}
+
+.folio-mermaid-fs-viewport {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+}
+
+.folio-mermaid-fs-close {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-sm, 6px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-fg);
+  cursor: pointer;
+  transition: background-color 180ms var(--folio-ease-out, ease);
+}
+
+.folio-mermaid-fs-close:hover {
+  background: var(--sl-color-gray-6);
+}
+
+.folio-mermaid-fs-close svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ===== CodeBlock 增强：分隔线可见性 / 行号 / shell 提示符 / root 徽标 ===== */
+
+/* header 分隔线：--folio-kit-border 在浅色卡底不可见，改前景 14% 混合 */
+.folio-code-header {
+  border-bottom: 1px solid color-mix(in srgb, var(--sl-color-fg) 14%, transparent);
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  box-sizing: border-box;
+}
+
+.folio-code-header > * {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.folio-code-filename {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  line-height: 1;
+}
+
+/* 逐行块（行号计数与提示符装饰的载体） */
+.folio-code-code {
+  display: block;
+}
+
+.folio-code-code .folio-code-line {
+  display: block;
+}
+
+.folio-code-code .folio-code-line--empty {
+  min-block-size: 1.7em;
+}
+
+.folio-code-icon-copy,
+.folio-code-icon-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Compact inline-width variant for Hero / install bars */
+.folio-code--compact {
+  display: inline-block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 !important;
+  text-align: start;
+}
+
+/* Lock width and height across tabs in compact mode so switching tabs never jumps */
+.folio-code--compact.folio-code-tabbed {
+  display: inline-grid;
+  grid-template-columns: minmax(0, max-content);
+}
+
+.folio-code--compact.folio-code-tabbed .folio-code-header {
+  grid-area: 1 / 1;
+}
+
+.folio-code--compact.folio-code-tabbed .folio-code-panel {
+  grid-area: 2 / 1;
+  min-inline-size: 0;
+}
+
+.folio-code--compact.folio-code-tabbed .folio-code-panel[data-active="false"] {
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.folio-code--compact.folio-code-tabbed .folio-code-panel[data-active="true"] {
+  display: block;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.folio-code--compact .folio-code-header {
+  min-block-size: 2.125rem;
+  padding-inline: 0.5rem;
+  gap: 0.5rem;
+}
+
+.folio-code--compact .folio-code-tab {
+  padding: 0 0.6rem !important;
+  font-size: 0.78rem;
+}
+
+.folio-code--compact .folio-code-pre {
+  padding: 0.6rem 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.folio-code--compact .folio-code-code .folio-code-line--empty {
+  min-block-size: 1.5em;
+}
+
+/* 行号：计数器 + 右缘列；装饰不参与选择/复制 */
+.folio-code-linenumbers .folio-code-pre {
+  counter-reset: folio-code-line 0;
+  padding-inline-start: 0.5rem;
+}
+
+.folio-code-linenumbers .folio-code-line::before {
+  counter-increment: folio-code-line;
+  content: counter(folio-code-line);
+  display: inline-block;
+  inline-size: 2ch;
+  margin-inline-end: 1.25ch;
+  text-align: end;
+  color: var(--sl-color-gray-3);
+  user-select: none;
+}
+
+/* shell 提示符：$ / bash-root 的 #；空行不输出提示符；装饰不进剪贴板 */
+.folio-code-pre[data-folio-shell] .folio-code-line:not(.folio-code-line--empty)::before {
+  margin-inline-end: 0.75ch;
+  font-weight: 700;
+  color: var(--sl-color-text-accent);
+  user-select: none;
+}
+
+.folio-code-pre[data-folio-shell="user"] .folio-code-line:not(.folio-code-line--empty)::before {
+  content: "$";
+}
+
+.folio-code-pre[data-folio-shell="root"] .folio-code-line:not(.folio-code-line--empty)::before {
+  content: "#";
+  color: var(--sl-color-red);
+}
+
+/* root 徽标 */
+.folio-code-root-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.5ch;
+  padding: 0 0.45em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--sl-color-red) 16%, transparent);
+  color: var(--sl-color-red);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.folio-code-lnbtn {
+  margin-inline-end: 0.25rem;
+}
+
+/* Shared card surface primitive (reused across Kit cards and landing feature cards) */
+.folio-card-surface {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-fg);
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.folio-card-surface:hover,
+.folio-card-surface:focus-within {
+  border-color: var(--sl-color-gray-3);
+}
+
+/* ===== 卡片三布局：full 铺满 / center 居中（默认）/ half 显式 CSS Grid 双列 ===== */
+.kit-card-layout {
+  max-width: 100%;
+  margin-block: 0.75rem;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.kit-card-layout.full {
+  inline-size: 100%;
+}
+
+.kit-card-layout.full > *,
+.kit-card-layout.full a.folio-github-card,
+.kit-card-layout.full a.folio-bili-card {
+  inline-size: 100%;
+  max-width: 100% !important;
+}
+
+.kit-card-layout.center {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.kit-card-layout.center > * {
+  width: 100%;
+  max-width: min(480px, 100%) !important;
+}
+
+/* Column-adaptive multi-column card container for adjacent layout="half" cards and <CardGrid>
+ * Matches BrushUp's category waterfall so cards of unequal height keep equal vertical spacing. */
+.folio-card-grid {
+  display: block;
+  column-count: 2;
+  column-gap: 0.75rem;
+  /* Extra 2px gutter prevents 2px :focus-visible rings from being clipped by column boxes. */
+  padding: 2px;
+  margin-inline: -2px;
+  margin-block: 1rem 0.25rem;
+}
+
+.folio-card-grid--cols-3 {
+  column-count: 3;
+}
+
+.folio-card-grid > .kit-card-layout,
+.folio-card-grid > * {
+  margin: 0 0 0.75rem !important;
+  inline-size: 100% !important;
+  max-width: 100% !important;
+  min-width: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+}
+
+.folio-card-grid > .kit-card-layout > *,
+.folio-card-grid > .kit-card-layout a.folio-github-card,
+.folio-card-grid > .kit-card-layout a.folio-bili-card,
+.folio-card-grid > .kit-card-layout .sl-link-card {
+  inline-size: 100%;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+
+/* Standalone single layout="half" card (not paired in a grid) */
+.kit-card-layout.half {
+  display: block;
+  inline-size: calc(50% - 0.375rem);
+  max-width: calc(50% - 0.375rem);
+  margin-block: 0.75rem;
+  box-sizing: border-box;
+}
+
+.kit-card-layout.half > *,
+.kit-card-layout.half a.folio-github-card,
+.kit-card-layout.half a.folio-bili-card,
+.kit-card-layout.half .sl-link-card {
+  inline-size: 100%;
+  max-width: 100% !important;
+  margin-inline: 0;
+}
+
+@media (max-width: 56rem) {
+  .folio-card-grid--cols-3 {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 42rem) {
+  .folio-card-grid,
+  .folio-card-grid--cols-3 {
+    column-count: 1;
+  }
+
+  .kit-card-layout.half {
+    inline-size: 100%;
+    max-width: 100%;
+  }
+}
+
+/* —— LinkCard（整卡可点，与 GitHubCard / BilibiliCard 共享视觉与 Hover） —— */
+.sl-link-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 100% !important;
+  padding: 1rem;
+}
+
+.sl-link-card .stack {
+  display: flex !important;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0 !important;
+}
+
+.sl-link-card a {
+  margin: 0 !important;
+  color: inherit;
+  text-decoration: none !important;
+  line-height: 1.45;
+}
+
+.sl-link-card a:focus-visible {
+  outline: none;
+}
+
+/* 伸展热区铺满整张卡片（Starlight a11y 模式） */
+.sl-link-card a::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.sl-link-card .folio-linkcard-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.sl-link-card .folio-linkcard-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+  color: var(--sl-color-text-accent, #5064a5);
+}
+
+.sl-link-card .folio-linkcard-icon > svg,
+.sl-link-card .folio-linkcard-icon > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sl-link-card .title {
+  display: block;
+  margin: 0 !important;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--sl-color-white, #1e1d1a);
+  overflow-wrap: anywhere;
+  transition: color 180ms var(--folio-ease-out, ease);
+}
+
+.sl-link-card:hover .title {
+  color: var(--sl-color-text-accent, #5064a5);
+}
+
+.sl-link-card .description {
+  display: block;
+  margin: 0 !important;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.sl-link-card .icon {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0 !important;
+  color: var(--sl-color-gray-3, #635f54);
+  transition:
+    color 180ms var(--folio-ease-out, ease),
+    transform 180ms var(--folio-ease-out, ease);
+}
+
+.sl-link-card:hover .icon {
+  color: var(--sl-color-text-accent, #5064a5);
+  transform: translateX(2px);
+}
+
+.sl-link-card a:hover,
+.print-doc-body .sl-link-card a,
+.print-doc-body .sl-link-card a:hover,
+.print-doc-body a.folio-bili-card,
+.print-doc-body a.folio-bili-card:hover,
+.print-doc-body a.folio-github-card,
+.print-doc-body a.folio-github-card:hover {
+  text-decoration: none !important;
+}
+
+/* Steps 样式（无层级单一事实源，屏幕与独立打印壳共用；连接线从圆点中心直达下一项顶部） */
+.sl-steps,
+.print-doc-body .sl-steps {
+  --step-bullet-size: 1.5rem;
+  --bullet-size: var(--step-bullet-size);
+  --step-gap-x: 1rem;
+  --step-gap-y: 1rem;
+  --step-guide-width: 1px;
+  list-style: none !important;
+  counter-reset: steps-counter var(--sl-steps-start, 0);
+  padding-inline-start: 0 !important;
+  margin-block: 1rem;
+}
+
+.sl-steps > li,
+.print-doc-body .sl-steps > li {
+  list-style: none !important;
+  counter-increment: steps-counter;
+  position: relative;
+  margin: 0 !important;
+  padding-inline-start: calc(var(--step-bullet-size) + var(--step-gap-x)) !important;
+  padding-bottom: var(--step-gap-y);
+  min-height: calc(var(--step-bullet-size) + var(--step-gap-y));
+}
+
+.sl-steps > li:last-child,
+.print-doc-body .sl-steps > li:last-child {
+  padding-bottom: 0;
+  min-height: var(--step-bullet-size);
+}
+
+.sl-steps > li > :first-child,
+.print-doc-body .sl-steps > li > :first-child {
+  margin-top: 0;
+}
+
+.sl-steps > li > :last-child,
+.print-doc-body .sl-steps > li > :last-child {
+  margin-bottom: 0;
+}
+
+.sl-steps > li::before,
+.print-doc-body .sl-steps > li::before {
+  content: counter(steps-counter);
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--step-bullet-size);
+  height: var(--step-bullet-size);
+  box-sizing: border-box;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--sl-color-fg, #1e1d1a);
+  background-color: var(--sl-color-gray-6, #eeece7);
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: 9999px;
+  box-shadow: none;
+}
+
+.sl-steps > li:not(:last-child)::after,
+.print-doc-body .sl-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--step-bullet-size) / 2);
+  bottom: 0;
+  inset-inline-start: calc((var(--step-bullet-size) - var(--step-guide-width)) / 2);
+  z-index: 0;
+  width: 0;
+  background: transparent;
+  border-inline-start: var(--step-guide-width) solid
+    var(--sl-color-hairline-light, var(--sl-color-gray-5, #dcd9d0));
+}
+
+.sl-steps > li:last-child::after,
+.print-doc-body .sl-steps > li:last-child::after {
+  content: none;
+  display: none;
+}
+
+@media print {
+  /* Start at bullet bottom edge so the border-line prints cleanly even when Background Graphics is off. */
+  .sl-steps > li:not(:last-child)::after,
+  .print-doc-body .sl-steps > li:not(:last-child)::after {
+    top: var(--step-bullet-size);
+  }
+}
+
+/* Preview 组件样式 */
+.folio-preview {
+  margin-block: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md);
+  overflow: hidden;
+  background: var(--sl-color-bg);
+  box-sizing: border-box;
+}
+
+.folio-preview-label {
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-gray-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.folio-preview-body {
+  padding: 1rem;
+}
+
+/* ===== CodeBlock 与原生代码块观感对齐：工具钮 / tab / 头部对齐 ===== */
+
+/* 头部：图标与文字垂直居中 */
+.folio-code-header {
+  align-items: center;
+  min-block-size: 2.5rem;
+}
+
+.folio-code-filename,
+.folio-code-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 1.5rem;
+}
+
+.folio-code-filename-icon,
+.folio-code-filename-icon svg {
+  inline-size: 1em;
+  block-size: 1em;
+  flex-shrink: 0;
+}
+
+/* ===== 工具钮一套样式（CodeBlock + Mermaid 共用）：带边框方框钮，svg 满钮居中 ===== */
+.folio-code-toolbtn,
+.folio-mermaid-toolbar .folio-mermaid-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  flex-shrink: 0;
+  padding: 0;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-sm, 6px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-gray-2);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  transition:
+    color 180ms var(--folio-ease-out, ease),
+    border-color 180ms var(--folio-ease-out, ease),
+    background-color 180ms var(--folio-ease-out, ease);
+}
+
+.folio-code-toolbtn:hover,
+.folio-mermaid-toolbar .folio-mermaid-toolbar-btn:hover {
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-white);
+}
+
+.folio-code-toolbtn:is(.is-copied, [data-copied="true"]),
+.folio-mermaid-toolbar .folio-mermaid-toolbar-btn:is(.is-copied, [data-copied="true"]) {
+  color: var(--sl-color-green) !important;
+  border-color: var(--sl-color-green) !important;
+}
+
+/* Size SVGs at zero-class specificity without forcing `display: block`, so dual-icon toggles never collide. */
+:where(.folio-code-toolbtn, .folio-mermaid-toolbar-btn) svg {
+  inline-size: 1em;
+  block-size: 1em;
+  flex-shrink: 0;
+}
+
+/* Unified dual-icon visibility contract across CodeBlock, Timeline, and Mermaid copy buttons. */
+.folio-code-toolbtn:not(.is-copied):not([data-copied="true"])
+  :is(.folio-code-icon-check, .folio-timeline__icon-check, .folio-toolbtn-icon-active),
+.folio-code-toolbtn:is(.is-copied, [data-copied="true"])
+  :is(.folio-code-icon-copy, .folio-timeline__icon-copy, .folio-toolbtn-icon-idle) {
+  display: none;
+}
+
+.folio-code-header > .folio-code-toolbtn:first-of-type {
+  margin-inline-start: auto;
+}
+
+.folio-code-header > .folio-code-toolbtn + .folio-code-toolbtn {
+  margin-inline-start: 0.375rem;
+}
+
+.folio-code-header .folio-code-toolbtn:last-child {
+  margin-inline-end: 0.5rem;
+}
+
+/* pre 行高与留白对齐原生 */
+.folio-code-pre {
+  padding: 1rem;
+  line-height: 1.7;
+}
+
+.folio-code-linenumbers .folio-code-pre {
+  padding-inline-start: 0.5rem;
+}
+
+/* tab：项目 Tabs 样式——底部 2px 内嵌指示条，active 走 accent，直角无弧 */
+.folio-code-tabs {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  align-self: stretch;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.folio-code-tab {
+  position: relative;
+  z-index: 1;
+}
+.folio-code-tabs .tab-glider {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 2px solid var(--sl-color-accent, #5064a5);
+}
+.folio-code-tab[data-active="true"] {
+  box-shadow: none !important;
+}
+
+.folio-code-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.folio-code-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.75rem !important;
+  border: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: inset 0 -2px 0 transparent !important;
+  color: var(--sl-color-gray-3);
+  font-size: 0.8125rem;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.folio-code-tab[data-active="true"] {
+  box-shadow: inset 0 -2px 0 var(--sl-color-accent, #5064a5) !important;
+  color: var(--sl-color-fg);
+  font-weight: 600;
+}
+
+.folio-code-tab:hover {
+  color: var(--sl-color-fg);
+}
+
+/* root 徽标 */
+.folio-code-root-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 0.5ch;
+  padding: 0 0.45em;
+  border-radius: var(--folio-radius-xs, 4px);
+  background: color-mix(in srgb, var(--sl-color-red) 16%, transparent);
+  color: var(--sl-color-red);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+/* ===== 打印壳 figure 默认外边距复位（无层级）=====
+   浏览器 UA 给 <figure> 的默认 margin 是 1em 40px，Starlight 只在 starlight.base
+   层里重置过；独立打印壳没有那层，CodeBlock / Mermaid / 卡片等 figure 容器
+   左右各缩进 40px，视觉上比正文窄一截。这里统一拉平到与正文同宽。 */
+.print-doc-body figure,
+.print-doc-body .folio-code,
+.print-doc-body .folio-mermaid,
+.print-doc-body .folio-video {
+  margin-inline: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* ===== FileTree 全局与打印壳保真（无层级）===== */
+starlight-file-tree,
+.print-doc-body starlight-file-tree {
+  display: block;
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--sl-color-bg, #ffffff);
+  box-sizing: border-box;
+}
+starlight-file-tree p,
+.print-doc-body starlight-file-tree p {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+starlight-file-tree .tree-entry > :first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+/* ===== 屏读专用隐藏（无层级）=====
+   该工具类原本只在 starlight-custom.css 定义，独立打印壳不引入那个文件，
+   导致 FileTree 里的 .sr-only「文件夹」文本直接显示在纸面上。 */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ===== starlight-tabs 全局规则：保证正文与独立打印页样式完全一致 ===== */
+starlight-tabs {
+  display: block;
+  margin-block: 1rem;
+}
+
+starlight-tabs .tablist-wrapper {
+  /* 只允许横向滚动；负外边距会让内容高 2px，若 overflow-y 计算为 auto 会出现竖向滚动条 */
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+
+starlight-tabs [role="tablist"] {
+  display: flex;
+  list-style: none !important;
+  border-bottom: 2px solid var(--sl-color-gray-5, #dcd9d0) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  position: relative;
+  isolation: isolate;
+}
+starlight-tabs .tab {
+  position: relative;
+  z-index: 1;
+}
+starlight-tabs .tab-glider {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: 2px solid var(--sl-color-accent, #5064a5);
+}
+starlight-tabs .tab > [role="tab"][aria-selected="true"] {
+  border-bottom-color: transparent !important;
+  box-shadow: none !important;
+}
+
+starlight-tabs .tab {
+  display: flex;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+starlight-tabs .tab > [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 1.25rem !important;
+  text-decoration: none !important;
+  color: var(--sl-color-gray-3, #635f54) !important;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent !important;
+  margin-bottom: -2px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+starlight-tabs .tab > [role="tab"][aria-selected="true"] {
+  border-bottom: 2px solid var(--sl-color-accent, #5064a5) !important;
+  color: var(--sl-color-fg, #1e1d1a) !important;
+  font-weight: 600 !important;
+}
+
+/* ===== Badge 打印与通用高对比保真 ===== */
+.sl-badge,
+.print-doc-body .sl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem !important;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0) !important;
+  border-radius: var(--folio-radius-sm, 6px) !important;
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  line-height: 1.4 !important;
+  vertical-align: middle !important;
+  background: var(--sl-color-gray-6, #eeece7) !important;
+  color: var(--sl-color-fg, #1e1d1a) !important;
+}
+
+.sl-badge.caution,
+.print-doc-body .sl-badge.caution {
+  background: var(--sl-color-orange-low, #fff2e0) !important;
+  border-color: var(--sl-color-orange, #e08324) !important;
+  color: var(--sl-color-orange-high, #8a4805) !important;
+}
+
+.sl-badge.success,
+.print-doc-body .sl-badge.success {
+  background: var(--sl-color-green-low, #eaf5e6) !important;
+  border-color: var(--sl-color-green, #5c9945) !important;
+  color: var(--sl-color-green-high, #295719) !important;
+}
+
+.sl-badge.tip,
+.print-doc-body .sl-badge.tip {
+  background: var(--sl-color-purple-low, #f3ebf9) !important;
+  border-color: var(--sl-color-purple, #9d5ec4) !important;
+  color: var(--sl-color-purple-high, #541d75) !important;
+}
+
+.sl-badge.note,
+.print-doc-body .sl-badge.note {
+  background: var(--sl-color-blue-low, #e5f4fa) !important;
+  border-color: var(--sl-color-blue, #3d9ac2) !important;
+  color: var(--sl-color-blue-high, #115370) !important;
+}
+
+.sl-badge.danger,
+.print-doc-body .sl-badge.danger {
+  background: var(--sl-color-red-low, #fde8ee) !important;
+  border-color: var(--sl-color-red, #d94168) !important;
+  color: var(--sl-color-red-high, #7d1530) !important;
+}
+
+.sl-badge.ink,
+.print-doc-body .sl-badge.ink,
+.sl-badge.folio-badge-ink,
+.print-doc-body .sl-badge.folio-badge-ink {
+  padding: 0.06rem 0.45rem !important;
+  border-color: transparent !important;
+  border-radius: var(--folio-radius-full, 9999px) !important;
+  background: var(--sl-color-bg-accent, #1e1d1a) !important;
+  color: var(--sl-color-text-invert, #fbf9f4) !important;
+  font-family: var(--sl-font) !important;
+  font-size: var(--sl-text-xs, 0.75rem) !important;
+  font-weight: 500 !important;
+  line-height: 1.45 !important;
+}
+
+/* ==========================================================================
+   Timeline — unified screen / fullscreen / print layout using shared tokens
+   ========================================================================== */
+.folio-timeline {
+  --tl-axis-top: 2.75rem;
+  --tl-item-w: 12rem;
+  --tl-dot-size: 7px;
+  --tl-v-axis-x: 5.9rem;
+  --tl-v-year-w: 4.9rem;
+  --tl-v-card-gap: 7.3rem;
+
+  margin: 1.5rem 0 2rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-lg, 12px);
+  background: var(--sl-color-bg);
+  color: var(--sl-color-fg);
+  font-family: var(--folio-kit-font-sans, var(--sl-font));
+}
+
+.folio-timeline__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.5rem 0;
+}
+
+.folio-timeline__toolbar .folio-code-toolbtn {
+  margin: 0 !important;
+}
+
+.folio-timeline__toolbar .folio-code-toolbtn[aria-pressed="true"] {
+  border-color: var(--sl-color-accent);
+  background: color-mix(in srgb, var(--sl-color-accent) 12%, var(--sl-color-bg));
+  color: var(--sl-color-text-accent);
+}
+
+.folio-timeline__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding: 0 0 1rem;
+}
+
+.folio-timeline__track {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: max-content;
+  margin: 0 !important;
+  padding: calc(var(--tl-axis-top) + 0.45rem) 1rem 0 !important;
+  list-style: none !important;
+  box-sizing: border-box;
+}
+
+/* Continuous horizontal ruler axis */
+.folio-timeline__track::before {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  top: var(--tl-axis-top);
+  height: 1px;
+  background: var(--sl-color-gray-4);
+}
+
+.folio-timeline__item {
+  position: relative;
+  flex: 1 0 var(--tl-item-w);
+  margin: 0 !important;
+  padding: 0 0.5rem !important;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.folio-timeline__year {
+  position: absolute;
+  top: -2.6rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--sl-color-fg);
+  white-space: nowrap;
+}
+
+.folio-timeline__tick {
+  position: absolute;
+  top: -0.45rem;
+  left: 50%;
+  width: 1px;
+  height: 1.55rem;
+  transform: translateX(-0.5px);
+  background: var(--sl-color-gray-4);
+}
+
+.folio-timeline__dot {
+  position: absolute;
+  top: calc(-0.45rem - var(--tl-dot-size) / 2 + 0.5px);
+  left: calc(50% - var(--tl-dot-size) / 2);
+  width: var(--tl-dot-size);
+  height: var(--tl-dot-size);
+  border-radius: 50%;
+  background: var(--sl-color-accent);
+}
+
+.folio-timeline__card {
+  flex: 1 1 auto;
+  margin: 1.15rem 0 0 !important;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: var(--folio-radius-md, 8px);
+  background: color-mix(in srgb, var(--sl-color-gray-6) 55%, var(--sl-color-bg));
+  font-size: 0.85rem;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.folio-timeline__card strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--sl-color-fg);
+}
+
+.folio-timeline__card span {
+  display: block;
+  color: var(--sl-color-gray-2);
+}
+
+/* Horizontal fit-to-container mode (toggled by width button) */
+.folio-timeline--fit:not(.folio-timeline--vertical) .folio-timeline__track {
+  min-width: 100%;
+  width: 100%;
+}
+
+.folio-timeline--fit:not(.folio-timeline--vertical) .folio-timeline__item {
+  flex: 1 1 0;
+  min-width: 7.5rem;
+}
+
+/* Vertical orientation */
+.folio-timeline--vertical .folio-timeline__scroll {
+  overflow: visible;
+}
+
+.folio-timeline--vertical .folio-timeline__track {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  max-width: 44rem;
+  margin-inline: auto !important;
+  padding: 1.5rem 1rem 0.25rem 0 !important;
+}
+
+.folio-timeline--vertical .folio-timeline__track::before {
+  left: var(--tl-v-axis-x);
+  right: auto;
+  top: 1.75rem;
+  bottom: 1.75rem;
+  width: 1px;
+  height: auto;
+}
+
+.folio-timeline--vertical .folio-timeline__item {
+  flex: 0 0 auto;
+  display: block;
+  min-width: 0;
+  padding: 0 0 1rem !important;
+}
+
+.folio-timeline--vertical .folio-timeline__year {
+  top: 50%;
+  left: 0.25rem;
+  right: auto;
+  width: var(--tl-v-year-w);
+  transform: translateY(-50%);
+  text-align: right;
+}
+
+.folio-timeline--vertical .folio-timeline__dot {
+  top: calc(50% - var(--tl-dot-size) / 2);
+  left: calc(var(--tl-v-axis-x) - var(--tl-dot-size) / 2);
+}
+
+.folio-timeline--vertical .folio-timeline__tick {
+  top: 50%;
+  left: var(--tl-v-axis-x);
+  width: calc(var(--tl-v-card-gap) - var(--tl-v-axis-x));
+  height: 1px;
+  transform: none;
+}
+
+.folio-timeline--vertical .folio-timeline__card {
+  margin: 0 0 0 var(--tl-v-card-gap) !important;
+  text-align: start;
+}
+
+/* Vertical fixed-height scrollable container */
+.folio-timeline--vertical.folio-timeline--fixed-height .folio-timeline__scroll {
+  max-height: 22rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Fullscreen mode (native Fullscreen API + fixed fallback) */
+.folio-timeline:fullscreen,
+.folio-timeline:-webkit-full-screen,
+.folio-timeline--fullscreen-fallback {
+  display: flex;
+  flex-direction: column;
+  margin: 0 !important;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--sl-color-bg);
+  inline-size: 100vw;
+  block-size: 100dvh;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+
+.folio-timeline--fullscreen-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+}
+
+.folio-timeline:fullscreen .folio-timeline__scroll,
+.folio-timeline:-webkit-full-screen .folio-timeline__scroll,
+.folio-timeline--fullscreen-fallback .folio-timeline__scroll {
+  flex: 1 1 auto;
+  max-height: none !important;
+  overflow: auto;
+}
+
+/* Narrow screens: tighten vertical gutter while keeping horizontal scroll smooth */
+@media (max-width: 36rem) {
+  .folio-timeline {
+    --tl-item-w: 10.5rem;
+    --tl-v-axis-x: 4.8rem;
+    --tl-v-year-w: 3.6rem;
+    --tl-v-card-gap: 5.9rem;
+  }
+}
+
+/* Print (browser Ctrl+P on normal doc pages): vertical paper layout, per-item break safety */
+@media print {
+  .folio-timeline {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  .folio-timeline__toolbar {
+    display: none !important;
+  }
+
+  .folio-timeline__scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .folio-timeline__track {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    padding: 1.25rem 1rem 0.25rem 0 !important;
+  }
+
+  .folio-timeline__track::before {
+    left: var(--tl-v-axis-x) !important;
+    right: auto !important;
+    top: 1.5rem !important;
+    bottom: 1.5rem !important;
+    width: 1px !important;
+    height: auto !important;
+  }
+
+  .folio-timeline__item {
+    flex: 0 0 auto !important;
+    display: block !important;
+    min-width: 0 !important;
+    padding: 0 0 0.85rem !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .folio-timeline__year {
+    top: 50% !important;
+    left: 0.25rem !important;
+    right: auto !important;
+    width: var(--tl-v-year-w) !important;
+    transform: translateY(-50%) !important;
+    text-align: right !important;
+  }
+
+  .folio-timeline__dot {
+    top: calc(50% - var(--tl-dot-size) / 2) !important;
+    left: calc(var(--tl-v-axis-x) - var(--tl-dot-size) / 2) !important;
+  }
+
+  .folio-timeline__tick {
+    top: 50% !important;
+    left: var(--tl-v-axis-x) !important;
+    width: calc(var(--tl-v-card-gap) - var(--tl-v-axis-x)) !important;
+    height: 1px !important;
+    transform: none !important;
+  }
+
+  .folio-timeline__card {
+    margin: 0 0 0 var(--tl-v-card-gap) !important;
+    text-align: start !important;
+  }
+}
+
+/* ============================================================
+   RichTable (`<RichTable>` / ` ```table ` DSL / `<table data-*>`)
+   ============================================================ */
+.folio-rich-table-wrap,
+.print-doc-body .folio-rich-table-wrap {
+  --folio-rt-border: var(--sl-color-gray-5, #dcd9d0);
+  --folio-rt-head-bg: var(--sl-color-gray-6, #eeece7);
+  --folio-rt-stripe-bg: color-mix(in srgb, var(--sl-color-gray-6, #eeece7) 42%, transparent);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  margin-block: var(--folio-doc-block-gap, 1.15em);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: var(--sl-color-bg, #ffffff);
+}
+
+.folio-rich-table-wrap.is-rounded {
+  border: 1px solid var(--folio-rt-border);
+  border-radius: var(--folio-radius-md, 8px);
+}
+
+.folio-rich-table-wrap[data-folio-border="none"] {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.folio-rich-table-wrap[data-folio-border="horizontal"] {
+  border-inline: 0;
+  border-radius: 0;
+}
+
+.folio-rich-table-wrap[data-folio-layout="full"],
+.folio-rich-table-wrap[data-folio-layout="fixed"],
+.folio-rich-table-wrap[data-folio-layout="scroll"],
+.folio-rich-table-wrap[data-folio-col-mode="adaptive"]:has(> .folio-rich-table > colgroup),
+.folio-rich-table-wrap[data-folio-col-mode="fixed"] {
+  width: 100%;
+}
+
+/* Seamless nested RichTable inside `<Cell padding="none">` */
+.folio-rich-table .folio-rich-table-wrap {
+  width: 100%;
+  margin-block: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* Sync with ReaderPrefs 3-state table preference unless locked */
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .folio-rich-table-wrap:not([data-folio-layout-locked="1"]) {
+  width: 100%;
+}
+
+html:is([data-folio-table="full"], [data-folio-table="scroll"])
+  .folio-rich-table-wrap:not([data-folio-layout-locked="1"])
+  > .folio-rich-table {
+  width: 100%;
+}
+
+html[data-folio-table="scroll"]
+  .folio-rich-table-wrap:not([data-folio-layout-locked="1"])
+  > .folio-rich-table
+  :is(th, td) {
+  white-space: nowrap;
+}
+
+.folio-rich-table,
+.print-doc-body .folio-rich-table {
+  display: table;
+  width: auto;
+  max-width: none;
+  margin: 0 !important;
+  border-collapse: collapse;
+  border-spacing: 0;
+  background: transparent;
+  font-size: max(11px, calc(var(--folio-doc-font-size, var(--print-font-size, 12pt)) - 2px));
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-color-fg, #1e1d1a);
+}
+
+.folio-rich-table-wrap[data-folio-layout="full"] > .folio-rich-table,
+.folio-rich-table-wrap[data-folio-layout="fixed"] > .folio-rich-table,
+.folio-rich-table-wrap[data-folio-layout="scroll"] > .folio-rich-table,
+.folio-rich-table-wrap[data-folio-col-mode="fixed"] > .folio-rich-table,
+.folio-rich-table-wrap[data-folio-col-mode="adaptive"]:has(> .folio-rich-table > colgroup)
+  > .folio-rich-table {
+  width: 100%;
+}
+
+.folio-rich-table-wrap[data-folio-layout="fixed"] > .folio-rich-table,
+.folio-rich-table-wrap[data-folio-col-mode="fixed"] > .folio-rich-table {
+  table-layout: fixed;
+}
+
+.folio-rich-table-wrap[data-folio-col-mode="adaptive"] > .folio-rich-table {
+  table-layout: auto;
+}
+
+.folio-rich-table col[data-folio-col-auto="1"] {
+  width: 1% !important;
+}
+
+.folio-rich-table-wrap.is-rounded:not([data-folio-border="none"]):not(
+    [data-folio-border="horizontal"]
+  )
+  > .folio-rich-table {
+  border-style: hidden;
+}
+
+.folio-rich-table-caption {
+  caption-side: top;
+  padding: 0.45em 0.7em;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--sl-color-gray-3);
+  text-align: start;
+}
+
+.folio-rich-table :is(th, td) {
+  box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0.56em 0.8em;
+  border: 1px solid var(--folio-cell-bcolor, var(--folio-rt-border));
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  background: var(--folio-cell-bg, transparent);
+  color: var(--folio-cell-fg, inherit);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+:root[data-theme="dark"] .folio-rich-table :is(tr, th, td)[style*="--folio-cell-bg-dark"] {
+  background: var(--folio-cell-bg-dark);
+}
+
+:root[data-theme="dark"] .folio-rich-table :is(tr, th, td)[style*="--folio-cell-fg-dark"] {
+  color: var(--folio-cell-fg-dark);
+}
+
+.folio-rich-table :is(th, [data-folio-row-header="1"] > :is(th, td)) {
+  font-weight: 600;
+  vertical-align: middle;
+  background: var(--folio-cell-bg, var(--folio-rt-head-bg));
+}
+
+:root[data-theme="light"] .folio-rich-table :is(th, [data-folio-row-header="1"] > :is(th, td)) {
+  background: var(--folio-cell-bg, color-mix(in srgb, var(--folio-rt-head-bg) 62%, transparent));
+}
+
+.folio-rich-table-wrap[data-folio-border="horizontal"] .folio-rich-table :is(th, td) {
+  border-inline-style: hidden;
+}
+
+.folio-rich-table-wrap[data-folio-border="outer"] .folio-rich-table :is(th, td) {
+  border-style: hidden;
+}
+
+.folio-rich-table-wrap[data-folio-border="none"] .folio-rich-table :is(th, td) {
+  border-style: none;
+}
+
+.folio-rich-table-wrap[data-folio-density="compact"] .folio-rich-table :is(th, td) {
+  padding: 0.26em 0.48em;
+}
+
+.folio-rich-table-wrap[data-folio-density="comfortable"] .folio-rich-table :is(th, td) {
+  padding: 0.62em 0.88em;
+}
+
+.folio-rich-table-wrap[data-folio-sticky="1"] .folio-rich-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.folio-rich-table-wrap[data-folio-striped="1"]
+  .folio-rich-table
+  tbody
+  tr:nth-child(even):not([data-folio-cell-color]):not([style*="--folio-cell-bg"])
+  > td:not([data-folio-cell-color]):not([style*="--folio-cell-bg"]) {
+  background: var(--folio-rt-stripe-bg);
+}
+
+.folio-rich-table-wrap[data-folio-align="start"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-align="start"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-align="start"] {
+  text-align: start;
+}
+.folio-rich-table-wrap[data-folio-align="center"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-align="center"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-align="center"] {
+  text-align: center;
+}
+.folio-rich-table-wrap[data-folio-align="end"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-align="end"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-align="end"] {
+  text-align: end;
+}
+
+.folio-rich-table-wrap[data-folio-valign="top"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-valign="top"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-valign="top"] {
+  vertical-align: top;
+}
+.folio-rich-table-wrap[data-folio-valign="middle"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-valign="middle"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-valign="middle"] {
+  vertical-align: middle;
+}
+.folio-rich-table-wrap[data-folio-valign="bottom"] .folio-rich-table :is(th, td),
+.folio-rich-table tr[data-folio-valign="bottom"] > :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-valign="bottom"] {
+  vertical-align: bottom;
+}
+
+.folio-rich-table-wrap[data-folio-nowrap="1"] .folio-rich-table :is(th, td),
+.folio-rich-table :is(th, td)[data-folio-nowrap="1"] {
+  white-space: nowrap !important;
+  overflow-wrap: normal;
+}
+
+.folio-rich-table :is(th, td)[data-folio-pad="none"] {
+  padding: 0 !important;
+}
+.folio-rich-table :is(th, td)[data-folio-pad="compact"] {
+  padding: 0.24em 0.44em;
+}
+
+.folio-rich-table .folio-prose-slot {
+  font-size: inherit;
+  line-height: 1.72;
+  color: inherit;
+}
+
+.folio-rich-table .folio-prose-slot br {
+  display: block;
+  content: "";
+  margin-top: 0.46em;
+}
+
+.folio-rich-table .folio-prose-slot br + br {
+  margin-top: 0.16em;
+}
+
+.folio-rich-table .folio-prose-slot > p {
+  margin-block: 0.35em;
+}
+
+.folio-rich-table .folio-prose-slot > p:first-child {
+  margin-top: 0;
+}
+.folio-rich-table .folio-prose-slot > p:last-child {
+  margin-bottom: 0;
+}
+
+/* Semantic cell color palette (table rows & cells only — isolated from nested Card/Callout/Column) */
+.folio-rich-table [data-folio-cell-color="muted"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-gray-6, #eeece7) 75%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="accent"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-accent-low, #e4e8f7) 68%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="blue"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-blue-low, #e5f4fa) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="green"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-green-low, #eaf5e6) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="orange"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-orange-low, #fff2e0) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="purple"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-purple-low, #f3ebf9) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="red"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--sl-color-red-low, #fde8ee) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="yellow"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--folio-hl-yellow, #fef08a) 48%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+.folio-rich-table [data-folio-cell-color="cyan"] {
+  --folio-cell-bg: color-mix(
+    in srgb,
+    var(--folio-hl-cyan, #a5f3fc) 46%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+
+.folio-rich-table [data-folio-cell-hl="1"] {
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--sl-color-accent, #5064a5);
+}
+
+/* Semantic surface color palette (Column, Card, Callout — isolated via --folio-surface-bg) */
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="muted"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-gray-6, #eeece7) 75%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="accent"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-accent-low, #e4e8f7) 68%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="blue"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-blue-low, #e5f4fa) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="green"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-green-low, #eaf5e6) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="orange"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-orange-low, #fff2e0) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="purple"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-purple-low, #f3ebf9) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="red"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--sl-color-red-low, #fde8ee) 72%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="yellow"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--folio-hl-yellow, #fef08a) 48%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+:is(.folio-column, .folio-card, .folio-callout)[data-folio-surface-color="cyan"] {
+  --folio-surface-bg: color-mix(
+    in srgb,
+    var(--folio-hl-cyan, #a5f3fc) 46%,
+    var(--sl-color-bg, #ffffff)
+  );
+}
+
+:root[data-theme="dark"]
+  :is(.folio-column, .folio-card, .folio-callout)[style*="--folio-surface-bg-dark"] {
+  background: var(--folio-surface-bg-dark);
+}
+
+/* Embedded code cell inside RichTable */
+.folio-cell-code {
+  position: relative;
+  display: block;
+  background: var(
+    --fc-bg,
+    color-mix(in srgb, var(--sl-color-gray-6, #eeece7) 68%, var(--sl-color-bg, #ffffff))
+  );
+}
+
+.folio-cell-code-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.5rem;
+  border-bottom: 1px solid
+    var(--fc-border, color-mix(in srgb, var(--sl-color-fg, #1e1d1a) 12%, transparent));
+  background: var(--fc-header-bg, var(--sl-color-gray-6, #eeece7));
+  font-size: 0.75rem;
+  color: var(--sl-color-gray-3, #635f54);
+}
+
+.folio-cell-code-bar.is-floating {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 150ms var(--folio-ease-out, ease);
+}
+
+.folio-cell-code:hover .folio-cell-code-bar.is-floating,
+.folio-cell-code:focus-within .folio-cell-code-bar.is-floating {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .folio-cell-code-bar.is-floating {
+    opacity: 1;
+  }
+}
+
+.folio-cell-code-title {
+  font-weight: 600;
+  color: var(--sl-color-fg);
+}
+
+.folio-cell-code-lang {
+  margin-inline-end: auto;
+  font-family: var(--sl-font-mono);
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
+.folio-cell-code-copy {
+  margin-inline-start: auto;
+}
+
+.folio-cell-code-pre {
+  margin: 0 !important;
+  padding: 0.65rem 0.85rem !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--fc-fg, var(--sl-color-fg));
+  overflow-x: auto;
+  font-family: var(--sl-font-mono, var(--folio-kit-font-mono)) !important;
+  font-size: 0.84em;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.folio-cell-code.folio-code-linenumbers .folio-cell-code-pre {
+  counter-reset: folio-code-line 0;
+  padding-inline-start: 0.45rem !important;
+}
+
+.folio-cell-code-pre .folio-code-line {
+  display: block;
+}
+
+/* Compact image helpers (table inline figures, side-by-side illustrations) */
+.sl-markdown-content img.folio-img-compact,
+.print-doc-body img.folio-img-compact {
+  display: block;
+  width: min(100%, 200px) !important;
+  max-width: min(100%, 200px) !important;
+  height: auto !important;
+  margin-inline: auto;
+}
+
+.sl-markdown-content img.folio-img-sm,
+.print-doc-body img.folio-img-sm {
+  display: block;
+  width: min(100%, 260px) !important;
+  max-width: min(100%, 260px) !important;
+  height: auto !important;
+  margin-inline: auto;
+}
+
+/* ============================================================
+   Multi-column `<Columns>`/`<Column>`, `<Callout>`, and `<Card>`
+   ============================================================ */
+.folio-columns {
+  display: grid;
+  grid-template-columns: var(--folio-cols-tpl, repeat(2, minmax(0, 1fr)));
+  gap: var(--folio-cols-gap, 1rem);
+  align-items: var(--folio-cols-align, stretch);
+  margin-block: var(--folio-doc-block-gap, 1rem);
+  max-width: 100%;
+}
+
+.folio-columns > * {
+  min-width: 0;
+}
+
+@media (max-width: 47.99rem) {
+  .folio-columns[data-folio-stack="md"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 35.99rem) {
+  .folio-columns[data-folio-stack="sm"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.folio-column {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.folio-column.is-boxed {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(--folio-surface-bg, var(--sl-color-bg, #ffffff));
+}
+
+/* `<Callout>` MDX container */
+.folio-callout {
+  --folio-co-accent: var(--sl-color-blue, #3d9ac2);
+  --folio-co-low: var(--sl-color-blue-low, #e5f4fa);
+  --folio-co-high: var(--sl-color-blue-high, #115370);
+  position: relative;
+  margin-block: 0.9rem;
+  padding: 0.72rem 1rem 0.72rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--folio-co-accent) 26%, var(--sl-color-gray-5, #dcd9d0));
+  border-radius: var(--folio-radius-md, 8px);
+  background: var(
+    --folio-surface-bg,
+    color-mix(in srgb, var(--folio-co-low) 28%, var(--sl-color-bg, #ffffff))
+  );
+  box-sizing: border-box;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.folio-callout::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.7rem;
+  inset-inline-start: 0.52rem;
+  width: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--folio-co-accent) 65%, transparent);
+}
+
+.folio-callout--tip {
+  --folio-co-accent: var(--sl-color-purple, #9d5ec4);
+  --folio-co-low: var(--sl-color-purple-low, #f3ebf9);
+  --folio-co-high: var(--sl-color-purple-high, #541d75);
+}
+
+.folio-callout--caution {
+  --folio-co-accent: var(--sl-color-orange, #e08324);
+  --folio-co-low: var(--sl-color-orange-low, #fff2e0);
+  --folio-co-high: var(--sl-color-orange-high, #8a4805);
+}
+
+.folio-callout--danger {
+  --folio-co-accent: var(--sl-color-red, #d94168);
+  --folio-co-low: var(--sl-color-red-low, #fde8ee);
+  --folio-co-high: var(--sl-color-red-high, #7d1530);
+}
+
+.folio-callout--memory {
+  --folio-co-accent: var(--sl-color-green, #5c9945);
+  --folio-co-low: var(--sl-color-green-low, #eaf5e6);
+  --folio-co-high: var(--sl-color-green-high, #295719);
+}
+
+.folio-callout--accent {
+  --folio-co-accent: var(--sl-color-accent, #5064a5);
+  --folio-co-low: var(--sl-color-accent-low, #e4e8f7);
+  --folio-co-high: var(--sl-color-accent-high, #2e3c6b);
+}
+
+.folio-callout-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.94em;
+  font-weight: 600;
+  color: var(--folio-co-high);
+  list-style: none;
+}
+
+.folio-callout-icon {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+}
+
+details.folio-callout > summary.folio-callout-head {
+  cursor: pointer;
+  margin-bottom: 0;
+}
+
+details.folio-callout[open] > summary.folio-callout-head {
+  margin-bottom: 0.4rem;
+}
+
+details.folio-callout > summary.folio-callout-head::-webkit-details-marker {
+  display: none;
+}
+
+details.folio-callout > summary.folio-callout-head::after {
+  content: "";
+  margin-inline-start: auto;
+  width: 0.95rem;
+  height: 0.95rem;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 150ms ease;
+}
+
+details.folio-callout[open] > summary.folio-callout-head::after {
+  transform: rotate(180deg);
+}
+
+/* `<Card>` container */
+.folio-card {
+  margin-block: 0.9rem;
+  border: 1px solid var(--sl-color-gray-5, #dcd9d0);
+  border-radius: var(--folio-radius-lg, 12px);
+  background: var(--folio-surface-bg, var(--sl-color-bg, #ffffff));
+  box-sizing: border-box;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.folio-card.is-borderless {
+  border-color: transparent;
+}
+
+.folio-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--sl-color-fg, #1e1d1a) 10%, transparent);
+  background: color-mix(in srgb, var(--sl-color-gray-6, #eeece7) 45%, transparent);
+}
+
+.folio-card-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--sl-color-white, #1e1d1a);
+  line-height: 1.4;
+}
+
+.folio-card-subtitle {
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-3, #635f54);
+  margin-top: 0.15rem;
+}
+
+.folio-card-body {
+  padding: 0.85rem 1rem;
+}
+
+.folio-card[data-folio-pad="compact"] .folio-card-body {
+  padding: 0.6rem 0.8rem;
+}
+
+.folio-card[data-folio-pad="comfortable"] .folio-card-body {
+  padding: 1.15rem 1.25rem;
+}
+
+.folio-preview-body.folio-prose-slot > :first-child {
+  margin-top: 0;
+}
+.folio-preview-body.folio-prose-slot > :last-child {
+  margin-bottom: 0;
+}
+
+@media print {
+  .folio-rich-table-wrap {
+    overflow: visible !important;
+    background: #ffffff !important;
+    --folio-rt-border: #d4d4d4;
+    --folio-rt-head-bg: #f2f2f2;
+    --folio-rt-stripe-bg: rgba(0, 0, 0, 0.025);
+  }
+  .folio-rich-table {
+    color: #1a1a1a !important;
+  }
+  .folio-rich-table :is(tr, th, td)[style*="--folio-cell-bg-dark"] {
+    background: var(--folio-cell-bg, transparent) !important;
+  }
+  .folio-rich-table :is(tr, th, td)[style*="--folio-cell-fg-dark"] {
+    color: var(--folio-cell-fg, #1a1a1a) !important;
+  }
+  :is(.folio-column, .folio-card, .folio-callout)[style*="--folio-surface-bg-dark"] {
+    background: var(--folio-surface-bg, #ffffff) !important;
+  }
+  .folio-cell-code-bar.is-floating,
+  .folio-cell-code-copy {
+    display: none !important;
+  }
+}

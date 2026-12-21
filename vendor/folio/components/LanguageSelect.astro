@@ -1,0 +1,342 @@
+---
+/**
+ * LanguageSelect — overrides Starlight's native `<select>` language switcher with
+ * an icon-only trigger button and custom Folio dropdown menu (zero OS blue/white popups).
+ *
+ * - Renders only on multilingual sites (`Object.keys(locales).length > 1`).
+ * - Matches `ThemeSelect` visual tokens, keyboard navigation (ArrowUp/ArrowDown/Home/End/Escape),
+ *   outside-click dismissal, and automatic upward flip near the bottom of the viewport.
+ * - Persists explicit locale choice to `localStorage["folio-lang"]` when `langPref: true`.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import {
+  buildLocaleSwitchHref,
+  isNotFoundPath,
+  normalizeBaseUrl,
+  resolveLocaleFromAstro,
+} from "../lib/locale.js";
+
+const locales = folioConfig.site.locales;
+const localeEntries = Object.entries(locales);
+const isMultilingual = localeEntries.length > 1;
+const baseUrl = normalizeBaseUrl(import.meta.env.BASE_URL);
+const is404 = isNotFoundPath(Astro.url.pathname, Astro.locals.starlightRoute?.id, baseUrl);
+const currentLocale = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.site, baseUrl);
+const currentCode = currentLocale.code;
+
+const label = folioT(Astro.locals, "folio.lang.label");
+const items = localeEntries.map(([code, meta]) => ({
+  code,
+  prefix: code === "root" ? "" : code,
+  label: meta.label,
+  href: buildLocaleSwitchHref(Astro.url.pathname, code, folioConfig.site, baseUrl, { is404 }),
+  selected: code === currentCode,
+}));
+---
+
+{
+  isMultilingual && (
+    <div
+      class="folio-lang-select not-content"
+      data-folio-lang-select
+      data-folio-lang-pref={folioConfig.langPref ? "1" : "0"}
+      data-folio-not-found={is404 ? "1" : "0"}
+      data-folio-base-url={baseUrl}
+    >
+      <button
+        type="button"
+        class="folio-lang-trigger"
+        data-folio-lang-trigger
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-label={label}
+        title={label}
+      >
+        <svg
+          class="folio-lang-icon"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <use href={iconHref("languages")} />
+        </svg>
+      </button>
+
+      <ul
+        class="folio-lang-menu"
+        role="menu"
+        hidden
+        data-folio-lang-menu
+        data-folio-popover=""
+        aria-label={label}
+      >
+        {items.map(item => (
+          <li role="none">
+            <a
+              href={item.href}
+              role="menuitemradio"
+              class="folio-lang-item folio-menu-option"
+              data-folio-lang-option={item.code}
+              data-folio-lang-prefix={item.prefix}
+              aria-checked={item.selected ? "true" : "false"}
+              tabindex="-1"
+            >
+              <span class="folio-lang-item-label">{item.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+<script>
+  import {
+    animatePopoverBounds,
+    notifyPopoverOpen,
+    registerPopover,
+  } from "../lib/popover-manager.js";
+
+  function closeAllLangMenus(except?: HTMLElement): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-lang-select]")) {
+      if (root === except) continue;
+      const trigger = root.querySelector<HTMLButtonElement>("[data-folio-lang-trigger]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-lang-menu]");
+      if (menu && !menu.hidden) {
+        menu.hidden = true;
+        trigger?.setAttribute("aria-expanded", "false");
+      }
+    }
+  }
+
+  function positionLangMenu(root: HTMLElement, menu: HTMLElement): void {
+    menu.removeAttribute("data-flip");
+    const triggerRect = root.getBoundingClientRect();
+    const menuHeight = menu.getBoundingClientRect().height || 120;
+    const spaceBelow = window.innerHeight - triggerRect.bottom - 12;
+    const spaceAbove = triggerRect.top - 12;
+    if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+      menu.setAttribute("data-flip", "up");
+    }
+  }
+
+  function syncNotFoundActiveOption(root: HTMLElement, items: HTMLAnchorElement[]): void {
+    if (root.dataset.folioNotFound !== "1") return;
+    const baseUrl = root.dataset.folioBaseUrl || "";
+    let path = window.location.pathname || "/";
+    if (baseUrl && (path === baseUrl || path.startsWith(`${baseUrl}/`))) {
+      path = path.slice(baseUrl.length) || "/";
+    }
+    const firstSeg = path.split("/").filter(Boolean)[0] || "";
+    const matched =
+      items.find(i => i.dataset.folioLangPrefix && i.dataset.folioLangPrefix === firstSeg) ??
+      items.find(i => !i.dataset.folioLangPrefix);
+    if (matched) {
+      for (const it of items) {
+        it.setAttribute("aria-checked", it === matched ? "true" : "false");
+      }
+    }
+  }
+
+  function initLanguageSelect(): void {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-lang-select]")) {
+      const items = Array.from(
+        root.querySelectorAll<HTMLAnchorElement>("[data-folio-lang-option]")
+      );
+      // On static 404.html served under any localized path (e.g. /zh/missing),
+      // always sync active checkmark from window.location.pathname without mutating folio-lang.
+      syncNotFoundActiveOption(root, items);
+
+      if (root.dataset.folioLangInit === "1") continue;
+      root.dataset.folioLangInit = "1";
+
+      const trigger = root.querySelector<HTMLButtonElement>("[data-folio-lang-trigger]");
+      const menu = root.querySelector<HTMLElement>("[data-folio-lang-menu]");
+      if (!trigger || !menu || items.length === 0) continue;
+
+      const closeMenu = (restoreFocus = false) => {
+        if (menu.hidden) return;
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+        if (restoreFocus) trigger.focus();
+      };
+
+      const openMenu = (focusSelected: boolean) => {
+        closeAllLangMenus(root);
+        notifyPopoverOpen(root);
+        menu.hidden = false;
+        positionLangMenu(root, menu);
+        trigger.setAttribute("aria-expanded", "true");
+        if (focusSelected) {
+          const active = items.find(i => i.getAttribute("aria-checked") === "true") ?? items[0];
+          active?.focus();
+        }
+      };
+
+      registerPopover({ root, menu, close: closeMenu });
+
+      trigger.addEventListener("click", () => {
+        if (menu.hidden) openMenu(false);
+        else closeMenu(false);
+      });
+
+      trigger.addEventListener("keydown", e => {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openMenu(true);
+        } else if (e.key === "Escape") {
+          closeMenu(true);
+        }
+      });
+
+      menu.addEventListener("keydown", e => {
+        const idx = items.indexOf(document.activeElement as HTMLAnchorElement);
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeMenu(true);
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          items[(idx + 1 + items.length) % items.length]?.focus();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          items[(idx - 1 + items.length) % items.length]?.focus();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          items[0]?.focus();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          items[items.length - 1]?.focus();
+        } else if (e.key === "Tab") {
+          closeMenu(false);
+        }
+      });
+
+      for (const item of items) {
+        item.addEventListener("click", () => {
+          if (root.dataset.folioLangPref === "1") {
+            const prefix = item.dataset.folioLangPrefix ?? "";
+            try {
+              if (prefix) localStorage.setItem("folio-lang", prefix);
+              else localStorage.removeItem("folio-lang");
+            } catch {
+              // Ignore storage failures in restricted contexts
+            }
+          }
+          closeMenu(false);
+        });
+      }
+    }
+  }
+
+  let globalLangBound = false;
+  if (!globalLangBound) {
+    globalLangBound = true;
+    document.addEventListener("click", e => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("[data-folio-lang-select]")) closeAllLangMenus();
+    });
+    document.addEventListener("astro:after-swap", initLanguageSelect);
+    document.addEventListener("astro:page-load", initLanguageSelect);
+    window.addEventListener(
+      "resize",
+      () => {
+        for (const root of document.querySelectorAll<HTMLElement>("[data-folio-lang-select]")) {
+          const menu = root.querySelector<HTMLElement>("[data-folio-lang-menu]");
+          if (menu && !menu.hidden) {
+            animatePopoverBounds(menu, () => positionLangMenu(root, menu));
+          }
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  initLanguageSelect();
+</script>
+
+<style>
+  .folio-lang-select {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .folio-lang-trigger {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--folio-ctrl-h, 2.25rem);
+    block-size: var(--folio-ctrl-h, 2.25rem);
+    margin: 0 !important;
+    padding: 0;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-control);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .folio-lang-trigger:hover,
+  .folio-lang-trigger:focus-visible {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-fg);
+    background: var(--sl-color-gray-6);
+  }
+
+  .folio-lang-trigger:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .folio-lang-icon {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+  }
+
+  .folio-lang-menu {
+    position: absolute;
+    inset-block-start: calc(100% + 0.4rem);
+    inset-inline-end: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 9.5rem;
+    margin: 0 !important;
+    padding: 0.3rem;
+    list-style: none;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-menu);
+    background: var(--sl-color-bg);
+    box-shadow: var(--sl-shadow-md);
+  }
+
+  .folio-lang-menu[data-flip="up"] {
+    inset-block-start: auto;
+    inset-block-end: calc(100% + 0.4rem);
+  }
+
+  .folio-lang-menu[hidden] {
+    display: none;
+  }
+
+  .folio-lang-menu li {
+    margin: 0 !important;
+    padding: 0;
+  }
+
+  .folio-lang-item-label {
+    flex: 1;
+    white-space: nowrap;
+  }
+</style>

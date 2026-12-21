@@ -1,0 +1,16 @@
+GUST FONT LICENSE (GFL) — Latin Modern Math
+
+Copyright (c) 2003–2014 Bogusław Jackowski and Janusz M. Nowacki (GUST — Polish TeX Users Group).
+Upstream: https://www.gust.org.pl/projects/e-foundry/lm-math
+
+This font software is distributed under the GUST Font License (GFL), which is
+the LaTeX Project Public License (LPPL) version 1.3c or later with the
+following clarifications:
+
+1. You may freely use, copy, embed (including in web pages and PDF documents),
+   and redistribute the unmodified font files, provided that this license notice
+   is retained.
+2. Any modified version of the font must be renamed so that it cannot be
+   confused with the original Latin Modern Math distribution.
+3. Full license text: https://www.gust.org.pl/projects/e-foundry/licenses/GUST-FONT-LICENSE.txt
+   and https://www.latex-project.org/lppl/lppl-1-3c.txt

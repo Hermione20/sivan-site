@@ -1,0 +1,864 @@
+---
+/**
+ * McpExample — interactive AI Agent MCP prompt preview card.
+ *
+ * Layout & state-machine guarantees:
+ * - Two-tier composer hierarchy: monospace project/MCP endpoint context on
+ *   line 1, rotating specific prompt on line 2 (`overflow-wrap: anywhere` +
+ *   `minmax(0, 1fr)` grid track so 320px viewports never overflow or clip).
+ * - All prompt slides occupy the same CSS Grid cell (`grid-area: 1 / 1`), so
+ *   the prompt viewport is intrinsically locked to the tallest prompt with
+ *   zero layout shift and no toolbar jumping during transitions.
+ * - Vertical slide transition respects `prefers-reduced-motion: reduce`
+ *   (renders statically on the first prompt with no timer).
+ * - Copy payload is completely decoupled from the rotating showcase animation:
+ *   clicking copy always yields the fixed 2-line prompt containing the site's
+ *   absolute MCP guide URL (derived from Astro `site` config) and a replaceable
+ *   article placeholder, plus the content-protection guard on protected pages
+ *   (`copyable: false` or explicit `printable: false`).
+ * - Copy feedback swaps icons (`copy-alt` -> `check-alt`) and labels inside
+ *   fixed CSS Grid cells with zero button width/height shift.
+ */
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { type FolioIconName, iconHref } from "../../assets/icons/index.js";
+import { folioT } from "../../i18n/index.js";
+import {
+  buildMcpCopyPayload,
+  buildMcpPromptLine1,
+  isAiPromptGuarded,
+  resolveMcpGuideUrl,
+} from "../../lib/ai-prompts.js";
+import { isZhLang, resolveLocaleFromAstro } from "../../lib/locale.js";
+
+interface Props {
+  badge?: string;
+  title?: string;
+  brand?: string;
+  /** Optional explicit MCP guide URL override (defaults to absolute `<site>/raw/<docHref>.md`). */
+  docUrl?: string;
+  /** First-line project or MCP documentation endpoint context. */
+  intro?: string;
+  /** Rotating list of example questions shown on the second line (showcase only). */
+  prompts?: string[];
+  caption?: string;
+  /** Optional explicit clipboard text; when omitted, copies the fixed 2-line MCP template. */
+  copyText?: string;
+  /** Optional override for appending the protected-content AI/MCP guard clause. */
+  protectedContent?: boolean;
+  copyLabel?: string;
+  copiedLabel?: string;
+  modelLabel?: string;
+  modelTier?: string;
+  modelIcon?: FolioIconName;
+  /** Rotation interval in milliseconds (minimum 1200ms). */
+  intervalMs?: number;
+}
+
+const resolvedLocale = resolveLocaleFromAstro(
+  Astro.locals,
+  Astro.url,
+  folioConfig.site,
+  import.meta.env.BASE_URL
+);
+const isZh = isZhLang(resolvedLocale.lang);
+
+let starlightEntry: { data?: { copyable?: boolean; printable?: boolean } } | undefined;
+try {
+  starlightEntry = (
+    Astro.locals as {
+      starlightRoute?: { entry?: { data?: { copyable?: boolean; printable?: boolean } } };
+    }
+  ).starlightRoute?.entry;
+} catch {
+  // Standalone routes (e.g. /print/[...slug]) render MDX outside Starlight route middleware.
+  starlightEntry = undefined;
+}
+
+const defaultBrand =
+  (folioConfig.geo.mcp && folioConfig.geo.mcp.siteName) ||
+  (resolvedLocale.prefix && folioConfig.site.titleByLocale[resolvedLocale.prefix]) ||
+  folioConfig.site.titleByLocale[resolvedLocale.lang] ||
+  folioConfig.site.titleByLocale.root ||
+  folioConfig.site.title ||
+  "Starlight Folio";
+
+const {
+  badge = isZh ? "示例" : "Example",
+  title = isZh ? "在 Agent 中直接查询" : "What should we explore in",
+  brand = defaultBrand,
+  docUrl,
+  intro,
+  prompts = isZh
+    ? [
+        "如何启用独立的中西文字体切换与按需切片加载？",
+        "怎样配置折叠答案汇总模式与独立白纸打印页？",
+        "哪些 CSS 令牌控制四档纸墨配色方案与顶栏圆角？",
+      ]
+    : [
+        "How do I enable independent CJK and Latin font switching?",
+        "Show how to configure collapsible answers and the standalone print shell.",
+        "Which CSS tokens control the four ink palettes and chrome radii?",
+      ],
+  caption = isZh
+    ? "先把第一行发给 Agent，再把第二行替换为你要提问的文章链接或标题发送。"
+    : "Send the first line to your Agent first, then replace the placeholder with the article URL or title you want to ask about.",
+  copyText,
+  protectedContent,
+  copyLabel = isZh ? "复制提示词" : "Copy prompt",
+  copiedLabel = isZh ? "已复制" : "Copied",
+  modelLabel = "DeepSeek-V4.1-Flash",
+  modelTier = "Max",
+  modelIcon = "ai-deepseek",
+  intervalMs = 3200,
+} = Astro.props;
+
+const mcpGuideUrl = resolveMcpGuideUrl({
+  site: Astro.site,
+  url: Astro.url,
+  baseUrl: import.meta.env.BASE_URL,
+  rawMarkdown: folioConfig.geo.rawMarkdown,
+  mcp: folioConfig.geo.mcp,
+  docUrlOverride: docUrl,
+});
+
+const aiGuarded = protectedContent ?? isAiPromptGuarded(starlightEntry?.data);
+const guardClause = folioT(Astro.locals, "folio.page.aiPromptGuard", resolvedLocale.lang);
+const defaultIntro = buildMcpPromptLine1({
+  mcpGuideUrl,
+  brand,
+  lang: resolvedLocale.lang,
+});
+const resolvedCopyText =
+  copyText !== undefined
+    ? copyText
+    : buildMcpCopyPayload({
+        mcpGuideUrl,
+        brand,
+        lang: resolvedLocale.lang,
+        guarded: aiGuarded,
+        guardClause,
+      });
+
+const safePrompts = Array.isArray(prompts)
+  ? prompts.map(item => String(item).trim()).filter(Boolean)
+  : [];
+const cleanIntro = (typeof intro === "string" ? intro.trim() : "") || defaultIntro;
+const safeInterval = Number.isFinite(intervalMs) ? Math.max(1200, Math.round(intervalMs)) : 3200;
+const titleEndsWithPunct = /[?？!！。.:：]$/.test(`${title}${brand}`.trim());
+const titleSuffix = titleEndsWithPunct ? "" : isZh ? "？" : "?";
+const isBrandDeepseek = modelIcon === "ai-deepseek";
+---
+
+<div
+  class="not-content folio-mcp-example"
+  data-folio-mcp
+  data-mcp-interval={String(safeInterval)}
+  data-mcp-active-index="0"
+  data-mcp-guarded={aiGuarded ? "1" : "0"}
+>
+  <div class="folio-mcp-example__bar">
+    <span class="folio-mcp-example__badge">{badge}</span>
+    <button
+      type="button"
+      class="folio-mcp-example__copy"
+      data-mcp-copy
+      data-copied="false"
+      aria-live="polite"
+    >
+      <span class="folio-mcp-example__copy-icons" aria-hidden="true">
+        <svg class="folio-mcp-example__icon-copy" width="14" height="14" viewBox="0 0 24 24">
+          <use href={iconHref("copy-alt")}></use>
+        </svg>
+        <svg class="folio-mcp-example__icon-check" width="14" height="14" viewBox="0 0 24 24">
+          <use href={iconHref("check-alt")}></use>
+        </svg>
+      </span>
+      <span class="folio-mcp-example__copy-labels">
+        <span class="folio-mcp-example__copy-idle">{copyLabel}</span>
+        <span class="folio-mcp-example__copy-done" aria-hidden="true">{copiedLabel}</span>
+      </span>
+    </button>
+  </div>
+  <figure class="folio-mcp-chat">
+    <div class="folio-mcp-composer">
+      <p class="folio-mcp-composer__title">
+        {title}{" "}<strong>{brand}</strong>{titleSuffix}
+      </p>
+      <div class="folio-mcp-composer__box">
+        {
+          cleanIntro && (
+            <p class="folio-mcp-composer__context" data-mcp-context>
+              {cleanIntro}
+            </p>
+          )
+        }
+        {
+          safePrompts.length > 0 && (
+            <div class="folio-mcp-composer__prompts" aria-live="off">
+              <div class="folio-mcp-composer__track" data-mcp-rotator>
+                {safePrompts.map((item, idx) => (
+                  <p
+                    class="folio-mcp-composer__prompt"
+                    data-mcp-prompt
+                    data-state={idx === 0 ? "active" : "idle"}
+                    aria-hidden={idx === 0 ? "false" : "true"}
+                  >
+                    {item}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )
+        }
+        <div class="folio-mcp-composer__tools">
+          <svg class="folio-mcp-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href={iconHref("paperclip")}></use>
+          </svg>
+          <div class="folio-mcp-composer__right">
+            <span class="folio-mcp-model">
+              <svg
+                class:list={[
+                  "folio-mcp-model__logo",
+                  { "folio-mcp-model__logo--deepseek": isBrandDeepseek },
+                ]}
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <use href={iconHref(modelIcon)}></use>
+              </svg>
+              <span class="folio-mcp-model__id">{modelLabel}</span>
+              {modelTier && <span class="folio-mcp-model__level">{modelTier}</span>}
+              <svg class="folio-mcp-model__caret" viewBox="0 0 24 24" aria-hidden="true">
+                <use href={iconHref("chevron-down")}></use>
+              </svg>
+            </span>
+            <svg class="folio-mcp-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <use href={iconHref("microphone")}></use>
+            </svg>
+            <span class="folio-mcp-send" aria-hidden="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <use href={iconHref("send-arrow")}></use>
+              </svg>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {caption && <figcaption>{caption}</figcaption>}
+  </figure>
+  <pre hidden data-mcp-copy-text>{resolvedCopyText}</pre>
+</div>
+
+<script>
+  const activeCleanups = new Map<HTMLElement, () => void>();
+
+  async function writeClipboard(text: string): Promise<boolean> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall back to execCommand below.
+      }
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      ta.style.pointerEvents = "none";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function teardownDisconnected(): void {
+    for (const [root, cleanup] of activeCleanups) {
+      if (!root.isConnected) {
+        cleanup();
+        activeCleanups.delete(root);
+      }
+    }
+  }
+
+  function teardownAll(): void {
+    for (const cleanup of activeCleanups.values()) {
+      cleanup();
+    }
+    activeCleanups.clear();
+  }
+
+  function initMcpExamples(): void {
+    teardownDisconnected();
+
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+    for (const root of document.querySelectorAll<HTMLElement>("[data-folio-mcp]")) {
+      if (activeCleanups.has(root)) continue;
+
+      const cleanups: Array<() => void> = [];
+      const copyPre = root.querySelector<HTMLElement>("[data-mcp-copy-text]");
+      const copyBtn = root.querySelector<HTMLButtonElement>("[data-mcp-copy]");
+      const copyDone = root.querySelector<HTMLElement>(".folio-mcp-example__copy-done");
+      const items = Array.from(root.querySelectorAll<HTMLElement>("[data-mcp-prompt]"));
+      const intervalMs = Math.max(1200, Number(root.dataset.mcpInterval) || 3200);
+
+      let activeIdx = 0;
+      let copyTimer: number | undefined;
+      let rotateTimer: number | undefined;
+      let leaveTimer: number | undefined;
+      let rafId: number | undefined;
+
+      // Always copy the fixed SSR template, completely decoupled from rotating demo prompts.
+      const getCopyPayload = (): string => copyPre?.textContent?.trim() ?? "";
+
+      if (copyBtn) {
+        const onCopy = async () => {
+          const text = getCopyPayload();
+          if (!text) return;
+          const ok = await writeClipboard(text);
+          if (!ok) return;
+          copyBtn.dataset.copied = "true";
+          if (copyDone) copyDone.setAttribute("aria-hidden", "false");
+          if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+          copyTimer = window.setTimeout(() => {
+            copyBtn.dataset.copied = "false";
+            if (copyDone) copyDone.setAttribute("aria-hidden", "true");
+            copyTimer = undefined;
+          }, 1400);
+        };
+        copyBtn.addEventListener("click", onCopy);
+        cleanups.push(() => {
+          copyBtn.removeEventListener("click", onCopy);
+          if (copyTimer !== undefined) window.clearTimeout(copyTimer);
+        });
+      }
+
+      const resetStatic = (targetIdx: number) => {
+        if (leaveTimer !== undefined) {
+          window.clearTimeout(leaveTimer);
+          leaveTimer = undefined;
+        }
+        if (rafId !== undefined) {
+          window.cancelAnimationFrame(rafId);
+          rafId = undefined;
+        }
+        activeIdx = targetIdx;
+        root.dataset.mcpActiveIndex = String(activeIdx);
+        items.forEach((el, i) => {
+          el.dataset.state = i === activeIdx ? "active" : "idle";
+          el.setAttribute("aria-hidden", i === activeIdx ? "false" : "true");
+        });
+      };
+
+      const stopRotation = () => {
+        if (rotateTimer !== undefined) {
+          window.clearInterval(rotateTimer);
+          rotateTimer = undefined;
+        }
+      };
+
+      const step = () => {
+        if (!root.isConnected) {
+          teardownDisconnected();
+          return;
+        }
+        if (document.hidden || items.length < 2) return;
+
+        const prevIdx = activeIdx;
+        const nextIdx = (activeIdx + 1) % items.length;
+        const prevEl = items[prevIdx];
+        const nextEl = items[nextIdx];
+
+        if (leaveTimer !== undefined) {
+          window.clearTimeout(leaveTimer);
+          leaveTimer = undefined;
+        }
+        if (rafId !== undefined) {
+          window.cancelAnimationFrame(rafId);
+          rafId = undefined;
+        }
+
+        // Normalize all other slides to idle first.
+        items.forEach((el, i) => {
+          if (i !== prevIdx && i !== nextIdx) {
+            el.dataset.state = "idle";
+            el.setAttribute("aria-hidden", "true");
+          }
+        });
+
+        // Position entering slide below viewport with transition disabled.
+        nextEl.dataset.state = "entering";
+        nextEl.setAttribute("aria-hidden", "false");
+        // Force style flush so the browser commits the starting transform.
+        void nextEl.offsetHeight;
+
+        rafId = window.requestAnimationFrame(() => {
+          rafId = undefined;
+          prevEl.dataset.state = "leaving";
+          prevEl.setAttribute("aria-hidden", "true");
+          nextEl.dataset.state = "active";
+          activeIdx = nextIdx;
+          root.dataset.mcpActiveIndex = String(activeIdx);
+
+          leaveTimer = window.setTimeout(() => {
+            if (prevEl.dataset.state === "leaving") {
+              prevEl.dataset.state = "idle";
+            }
+            leaveTimer = undefined;
+          }, 460);
+        });
+      };
+
+      const startRotation = () => {
+        stopRotation();
+        if (items.length < 2) return;
+        if (motionQuery?.matches) {
+          resetStatic(0);
+          return;
+        }
+        rotateTimer = window.setInterval(step, intervalMs);
+      };
+
+      if (items.length >= 2) {
+        const onMotionChange = () => {
+          if (motionQuery?.matches) {
+            stopRotation();
+            resetStatic(0);
+          } else {
+            startRotation();
+          }
+        };
+        const onVisibility = () => {
+          if (document.hidden) {
+            stopRotation();
+          } else {
+            startRotation();
+          }
+        };
+        motionQuery?.addEventListener?.("change", onMotionChange);
+        document.addEventListener("visibilitychange", onVisibility);
+        startRotation();
+
+        cleanups.push(() => {
+          stopRotation();
+          if (leaveTimer !== undefined) window.clearTimeout(leaveTimer);
+          if (rafId !== undefined) window.cancelAnimationFrame(rafId);
+          motionQuery?.removeEventListener?.("change", onMotionChange);
+          document.removeEventListener("visibilitychange", onVisibility);
+        });
+      }
+
+      activeCleanups.set(root, () => {
+        for (const fn of cleanups) fn();
+      });
+    }
+  }
+
+  initMcpExamples();
+  document.addEventListener("astro:page-load", initMcpExamples);
+  document.addEventListener("astro:before-swap", teardownAll);
+</script>
+
+<style>
+  .folio-mcp-example {
+    margin-block-end: 1.5rem;
+    min-width: 0;
+  }
+
+  .folio-mcp-example__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    max-width: 44rem;
+    margin: 1.25rem auto 0.5rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+
+  .folio-mcp-example__badge {
+    font-weight: 500;
+  }
+
+  .folio-mcp-example__copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 !important;
+    padding: 0.22rem 0.6rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-sm, 6px);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    line-height: 1.3;
+    cursor: pointer;
+    transition:
+      border-color 0.16s ease,
+      color 0.16s ease;
+  }
+
+  .folio-mcp-example__copy:hover,
+  .folio-mcp-example__copy:focus-visible {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-mcp-example__copy:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+
+  .folio-mcp-example__copy-icons,
+  .folio-mcp-example__copy-labels {
+    display: inline-grid;
+    place-items: center;
+  }
+
+  .folio-mcp-example__copy-icons {
+    inline-size: 14px;
+    block-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .folio-mcp-example__icon-copy,
+  .folio-mcp-example__icon-check,
+  .folio-mcp-example__copy-idle,
+  .folio-mcp-example__copy-done {
+    grid-area: 1 / 1;
+    transition: opacity 0.16s ease;
+  }
+
+  .folio-mcp-example__icon-check,
+  .folio-mcp-example__copy-done {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .folio-mcp-example__copy[data-copied="true"] {
+    border-color: var(--sl-color-green);
+    color: var(--sl-color-green);
+  }
+
+  .folio-mcp-example__copy[data-copied="true"] .folio-mcp-example__icon-copy,
+  .folio-mcp-example__copy[data-copied="true"] .folio-mcp-example__copy-idle {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .folio-mcp-example__copy[data-copied="true"] .folio-mcp-example__icon-check,
+  .folio-mcp-example__copy[data-copied="true"] .folio-mcp-example__copy-done {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .folio-mcp-chat {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .folio-mcp-chat figcaption {
+    margin: 0.85rem auto 0 !important;
+    max-width: 44rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+  }
+
+  .folio-mcp-composer {
+    max-width: 44rem;
+    width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+    font-family: var(--folio-kit-font-sans, var(--sl-font-system, system-ui, sans-serif));
+  }
+
+  .folio-mcp-composer__title {
+    margin: 0 0 1.25rem !important;
+    color: var(--sl-color-white);
+    font-size: clamp(1.25rem, 3vw, 1.8rem);
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-align: center;
+    overflow-wrap: break-word;
+  }
+
+  .folio-mcp-composer__title strong {
+    font-weight: 600;
+  }
+
+  .folio-mcp-composer__box {
+    min-width: 0;
+    padding: 1rem 1.2rem 0.8rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: var(--folio-radius-xl, 16px);
+    background: var(--sl-color-bg);
+    box-shadow: var(--sl-shadow-sm);
+  }
+
+  /* Tier 1: Project / MCP endpoint context (monospace, secondary ink) */
+  .folio-mcp-composer__context {
+    margin: 0 0 0.55rem !important;
+    padding-block-end: 0.5rem;
+    border-block-end: 1px dashed color-mix(in srgb, var(--sl-color-gray-5) 85%, transparent);
+    font-family: var(--folio-font-mono, var(--sl-font-mono, ui-monospace, monospace));
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-width: 0;
+  }
+
+  /* Tier 2: Specific question prompt viewport with intrinsically locked height */
+  .folio-mcp-composer__prompts {
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .folio-mcp-composer__track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    min-width: 0;
+  }
+
+  .folio-mcp-composer__prompt {
+    grid-area: 1 / 1;
+    margin: 0 !important;
+    min-width: 0;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    will-change: transform, opacity;
+  }
+
+  .folio-mcp-composer__prompt[data-state="active"] {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition:
+      transform 0.42s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+      opacity 0.32s ease;
+  }
+
+  .folio-mcp-composer__prompt[data-state="leaving"] {
+    opacity: 0;
+    visibility: visible;
+    pointer-events: none;
+    transform: translateY(-100%);
+    transition:
+      transform 0.42s var(--folio-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+      opacity 0.28s ease;
+  }
+
+  .folio-mcp-composer__prompt[data-state="entering"] {
+    opacity: 0;
+    visibility: visible;
+    pointer-events: none;
+    transform: translateY(100%);
+    transition: none;
+  }
+
+  .folio-mcp-composer__prompt[data-state="idle"] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(100%);
+    transition: none;
+  }
+
+  .folio-mcp-composer__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    margin-block-start: 0.85rem;
+    padding-block-start: 0.6rem;
+    border-block-start: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-3);
+    min-width: 0;
+  }
+
+  .folio-mcp-composer__right {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
+  .folio-mcp-icon {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    flex: none;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-mcp-model {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--sl-color-gray-5) 85%, transparent);
+    border-radius: var(--folio-radius-full, 9999px);
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-white);
+    font-size: 0.82rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .folio-mcp-model__logo {
+    inline-size: 1rem;
+    block-size: 1rem;
+    flex: none;
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-mcp-model__logo--deepseek {
+    color: #4d6bfe;
+  }
+
+  .folio-mcp-model__id {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folio-mcp-model__level {
+    flex: none;
+    padding: 0.06rem 0.34rem;
+    border-radius: var(--folio-radius-xs, 4px);
+    background: color-mix(in srgb, var(--sl-color-text-accent) 14%, transparent);
+    color: var(--sl-color-text-accent);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+  }
+
+  .folio-mcp-model__caret {
+    inline-size: 0.82rem;
+    block-size: 0.82rem;
+    flex: none;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-mcp-send {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    flex: none;
+    border-radius: var(--folio-radius-full, 9999px);
+    background: var(--sl-color-accent);
+    color: #fff;
+  }
+
+  .folio-mcp-send svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  @media (max-width: 36rem) {
+    .folio-mcp-composer__box {
+      padding: 0.85rem 0.9rem 0.7rem;
+    }
+
+    .folio-mcp-composer__context {
+      font-size: 0.8rem;
+    }
+
+    .folio-mcp-composer__prompt {
+      font-size: 0.9rem;
+    }
+
+    .folio-mcp-composer__right {
+      gap: 0.35rem;
+    }
+
+    .folio-mcp-model {
+      gap: 0.24rem;
+      padding: 0.16rem 0.4rem;
+      font-size: 0.74rem;
+    }
+
+    .folio-mcp-model__logo {
+      inline-size: 0.88rem;
+      block-size: 0.88rem;
+    }
+
+    .folio-mcp-model__level {
+      font-size: 0.65rem;
+      padding: 0.04rem 0.26rem;
+    }
+
+    .folio-mcp-send {
+      inline-size: 1.75rem;
+      block-size: 1.75rem;
+    }
+
+    .folio-mcp-send svg {
+      inline-size: 0.88rem;
+      block-size: 0.88rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .folio-mcp-example__icon-copy,
+    .folio-mcp-example__icon-check,
+    .folio-mcp-example__copy-idle,
+    .folio-mcp-example__copy-done,
+    .folio-mcp-composer__prompt {
+      transition: none !important;
+    }
+
+    .folio-mcp-composer__prompt {
+      transform: none !important;
+    }
+
+    .folio-mcp-composer__prompt[data-state="idle"],
+    .folio-mcp-composer__prompt[data-state="leaving"],
+    .folio-mcp-composer__prompt[data-state="entering"] {
+      display: none;
+    }
+  }
+
+  @media print {
+    .folio-mcp-example__copy {
+      display: none !important;
+    }
+
+    .folio-mcp-composer__prompt[data-state="idle"],
+    .folio-mcp-composer__prompt[data-state="leaving"],
+    .folio-mcp-composer__prompt[data-state="entering"] {
+      display: none;
+    }
+  }
+
+  :global(.print-doc-body) .folio-mcp-example__copy {
+    display: none !important;
+  }
+
+  :global(.print-doc-body) .folio-mcp-composer__prompt[data-state="idle"],
+  :global(.print-doc-body) .folio-mcp-composer__prompt[data-state="leaving"],
+  :global(.print-doc-body) .folio-mcp-composer__prompt[data-state="entering"] {
+    display: none;
+  }
+</style>

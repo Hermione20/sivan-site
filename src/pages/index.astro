@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SivanPage from '../components/SivanPage.astro';
 import groups from '../data/sidebar.json';
 import stats from '../data/stats.json';
 import { getAllEntries, sortByDateDesc, inDirectory, urlOf, type Entry } from '../lib/content';
@@ -30,15 +30,13 @@ const startHref = cards.find((c) => c.count > 0)?.href ?? recent[0]?.href ?? '/a
 const latest = recent[0];
 ---
 
-<StarlightPage
+<SivanPage
   frontmatter={{
     title: '首页',
     description: '由 Obsidian 笔记自动构建的个人知识站',
-    tableOfContents: false,
   }}
-  hasSidebar={false}
 >
-  <div class="home">
+  <div class="home not-content">
     <section class="hero">
       <p class="eyebrow">Sivan · 个人知识库</p>
       <h1>把零散的理解，<br />沉淀成可复用的知识。</h1>
@@ -120,7 +118,7 @@ const latest = recent[0];
       color: var(--sl-color-gray-3);
     }
     .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.9rem; }
-    .btn {
+    .home a.btn {
       display: inline-flex;
       align-items: center;
       gap: 0.45rem;
@@ -132,7 +130,7 @@ const latest = recent[0];
       text-decoration: none;
       transition: transform 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
     }
-    .btn-solid { background: var(--sl-color-text); color: var(--sl-color-bg); border: 1px solid var(--sl-color-text); }
+    .home a.btn-solid { background: var(--sl-color-text); color: var(--sl-color-bg); border: 1px solid var(--sl-color-text); }
     .btn-solid:hover { transform: translateY(-1px); opacity: 0.88; }
     .btn-line { color: var(--sl-color-text); border: 1px solid var(--hair); background: transparent; }
     .btn-line:hover { border-color: var(--sl-color-text-accent); color: var(--sl-color-text-accent); }
@@ -233,4 +231,4 @@ const latest = recent[0];
       .actions, .metrics, .foot { display: none !important; }
     }
   </style>
-</StarlightPage>
+</SivanPage>

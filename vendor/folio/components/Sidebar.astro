@@ -1,0 +1,166 @@
+---
+/**
+ * Sidebar — Starlight Sidebar override with bottom collapse / drawer-close toggle.
+ */
+import MobileMenuFooter from "virtual:starlight/components/MobileMenuFooter";
+import SidebarPersister from "@astrojs/starlight/components/SidebarPersister.astro";
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import SidebarSublist from "./SidebarSublist.astro";
+
+const { sidebar } = Astro.locals.starlightRoute;
+const labelCollapse = folioT(Astro.locals, "folio.sidebar.collapse");
+const labelExpand = folioT(Astro.locals, "folio.sidebar.expand");
+const labelOpenDrawer = folioT(Astro.locals, "folio.sidebar.openDrawer");
+const labelCloseDrawer = folioT(Astro.locals, "folio.sidebar.closeDrawer");
+---
+
+<script is:inline>
+  (() => {
+    try {
+      if (localStorage.getItem("folio-sidebar-collapsed") === "1") {
+        document.documentElement.classList.add("folio-sidebar-collapsed");
+      }
+    } catch {
+      /* ignore */
+    }
+  })();
+</script>
+
+<SidebarPersister>
+  <SidebarSublist sublist={sidebar} />
+</SidebarPersister>
+
+<div class="md:sl-hidden"><MobileMenuFooter /></div>
+
+<button
+  type="button"
+  class="folio-sidebar-toggle"
+  data-folio-sidebar-toggle
+  data-label-collapse={labelCollapse}
+  data-label-expand={labelExpand}
+  data-label-open-drawer={labelOpenDrawer}
+  data-label-close-drawer={labelCloseDrawer}
+  aria-controls="starlight__sidebar"
+  aria-expanded="true"
+  aria-label={labelCollapse}
+>
+  <svg
+    class="folio-sidebar-toggle-icon"
+    aria-hidden="true"
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <use href={iconHref("chevron-left")}></use>
+  </svg>
+  <span data-folio-sidebar-label>{labelCollapse}</span>
+</button>
+
+<script>
+  import {
+    DESKTOP_MEDIA,
+    MOBILE_NAV_EVENT,
+    isMobileNavOpen,
+    isPopoverOpen,
+    setMobileNavOpen,
+  } from "../lib/mobile-nav.js";
+  import { PREFS_EVENT } from "../lib/reader-prefs.js";
+
+  const STORAGE_KEY = "folio-sidebar-collapsed";
+  const readCollapsed = (): boolean => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+
+  let collapsed = readCollapsed();
+  const desktopMq = matchMedia(DESKTOP_MEDIA);
+
+  const drawerOpen = (): boolean => isPopoverOpen(document.getElementById("starlight__sidebar"));
+
+  function labelFor(btn: HTMLButtonElement): string {
+    if (!desktopMq.matches || drawerOpen()) {
+      return btn.dataset.labelCloseDrawer || "Close navigation";
+    }
+    if (document.documentElement.getAttribute("data-folio-drawer")) {
+      return btn.dataset.labelOpenDrawer || "Open navigation";
+    }
+    return collapsed
+      ? btn.dataset.labelExpand || "Expand sidebar"
+      : btn.dataset.labelCollapse || "Collapse sidebar";
+  }
+
+  function applySidebarState(): void {
+    document.documentElement.classList.toggle("folio-sidebar-collapsed", collapsed);
+    const expanded = desktopMq.matches ? !collapsed && !drawerOpen() : isMobileNavOpen();
+    for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-folio-sidebar-toggle]")) {
+      const text = labelFor(btn);
+      btn.setAttribute("aria-label", text);
+      btn.setAttribute("aria-expanded", String(expanded));
+      const label = btn.querySelector<HTMLElement>("[data-folio-sidebar-label]");
+      if (label) label.textContent = text;
+    }
+  }
+
+  function setCollapsed(next: boolean): void {
+    collapsed = next;
+    try {
+      localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+    applySidebarState();
+  }
+
+  function setupSidebarToggle(): void {
+    const pane = document.getElementById("starlight__sidebar");
+    if (pane && !pane.dataset.folioSidebarPaneInit) {
+      pane.dataset.folioSidebarPaneInit = "1";
+      pane.addEventListener("toggle", applySidebarState);
+    }
+
+    for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-folio-sidebar-toggle]")) {
+      if (btn.dataset.folioSidebarInit) continue;
+      btn.dataset.folioSidebarInit = "1";
+      btn.addEventListener("click", () => {
+        if (!desktopMq.matches) {
+          setMobileNavOpen(false);
+          return;
+        }
+        const drawerMode = !!document.documentElement.getAttribute("data-folio-drawer");
+        if (drawerMode) {
+          if ("showPopover" in (pane ?? {})) {
+            if (drawerOpen()) pane?.hidePopover();
+            else pane?.showPopover();
+          }
+        } else if (drawerOpen()) {
+          pane?.hidePopover();
+        } else {
+          setCollapsed(!collapsed);
+        }
+      });
+    }
+    applySidebarState();
+  }
+
+  desktopMq.addEventListener("change", applySidebarState);
+  document.addEventListener(MOBILE_NAV_EVENT, applySidebarState);
+  document.addEventListener(PREFS_EVENT, applySidebarState);
+  document.addEventListener("astro:before-swap", event => {
+    const doc = (event as unknown as { newDocument?: Document }).newDocument;
+    if (!doc) return;
+    doc.documentElement.classList.toggle("folio-sidebar-collapsed", collapsed);
+  });
+  document.addEventListener("astro:after-swap", applySidebarState);
+  document.addEventListener("astro:page-load", setupSidebarToggle);
+
+  setupSidebarToggle();
+</script>

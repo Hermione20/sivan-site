@@ -1,3 +1,4 @@
+import { folioSchema } from 'starlight-theme-folio/schema';
 import { defineCollection } from 'astro:content';
 import { docsLoader } from '@astrojs/starlight/loaders';
 import { docsSchema } from '@astrojs/starlight/schema';
@@ -7,8 +8,8 @@ export const collections = {
   docs: defineCollection({
     loader: docsLoader(),
     schema: docsSchema({
-      extend: z.object({
-        tags: z.array(z.string()).optional(),
+      extend: (context) => folioSchema(context).extend({
+        printable: z.boolean().default(true),
         pubDate: z.string().optional(),
       }),
     }),

@@ -1,0 +1,30 @@
+---
+// Preview — MDX 组件文档的实时预览框
+// 支持两种用法：
+// 1. 构建器 HTML 字符串：<Preview html={callout('...', { type: 'info' })} label="基础用法" />
+// 2. 默认插槽组件预览：<Preview title="Status badges"><Badge text="Note" /></Preview>
+interface Props {
+  /** kit 构建器返回的 HTML 字符串（与默认插槽二选一） */
+  html?: string;
+  /** 可选预览标题 */
+  label?: string;
+  /** label 的别名，便于 MDX 内联书写 */
+  title?: string;
+}
+
+const { html, label, title } = Astro.props;
+const heading = label ?? title;
+---
+
+<div class="folio-preview not-content">
+  {heading && <div class="folio-preview-label">{heading}</div>}
+  {
+    html !== undefined ? (
+      <div class="folio-preview-body folio-prose-slot" set:html={html} />
+    ) : (
+      <div class="folio-preview-body folio-prose-slot">
+        <slot />
+      </div>
+    )
+  }
+</div>

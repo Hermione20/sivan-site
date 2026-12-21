@@ -1,0 +1,75 @@
+---
+/**
+ * MarkdownContent — Starlight MarkdownContent override.
+ *
+ * Wraps Starlight's default MarkdownContent with optional:
+ * - Dismissible answer-mode tip (when `answers: true`)
+ * - Question-heading fold wrapper (`foldQuestionHeadings: true`)
+ * - Build-time AES-256-GCM encrypted content gate (when `encrypted: true` and
+ *   frontmatter declares `contentPassword`).
+ */
+import Default from "@astrojs/starlight/components/MarkdownContent.astro";
+import folioConfig from "virtual:starlight-theme-folio/config";
+import { folioT } from "../i18n/index.js";
+import EncryptedContent from "./kit/EncryptedContent.astro";
+import ReaderTip from "./ReaderTip.astro";
+
+const entry = Astro.locals.starlightRoute?.entry as
+  | {
+      data?: {
+        contentPassword?: string;
+        foldQuestionHeadings?: boolean;
+      };
+    }
+  | undefined;
+
+const password = folioConfig.encrypted ? (entry?.data?.contentPassword?.trim() ?? "") : "";
+const foldQuestions = folioConfig.answers && entry?.data?.foldQuestionHeadings === true;
+
+const encryptedLabels = password
+  ? {
+      title: folioT(Astro.locals, "folio.kit.encryptedTitle"),
+      description: folioT(Astro.locals, "folio.kit.encryptedDesc"),
+      placeholder: folioT(Astro.locals, "folio.kit.encryptedPlaceholder"),
+      unlock: folioT(Astro.locals, "folio.kit.encryptedUnlock"),
+      showPassword: folioT(Astro.locals, "folio.kit.encryptedShow"),
+      hidePassword: folioT(Astro.locals, "folio.kit.encryptedHide"),
+      errorMessage: folioT(Astro.locals, "folio.kit.encryptedError"),
+    }
+  : undefined;
+---
+
+{
+  folioConfig.answers && (
+    <ReaderTip
+      id="answer_mode"
+      onlyIf="[data-answer]"
+      dismissKey="folio-reader-tip-dismissed:answer_mode"
+    />
+  )
+}
+{
+  foldQuestions ? (
+    <div class="folio-qfold-scope" data-fold-question-headings>
+      <Default>
+        {password ? (
+          <EncryptedContent password={password} pageGate labels={encryptedLabels}>
+            <slot />
+          </EncryptedContent>
+        ) : (
+          <slot />
+        )}
+      </Default>
+    </div>
+  ) : (
+    <Default>
+      {password ? (
+        <EncryptedContent password={password} pageGate labels={encryptedLabels}>
+          <slot />
+        </EncryptedContent>
+      ) : (
+        <slot />
+      )}
+    </Default>
+  )
+}

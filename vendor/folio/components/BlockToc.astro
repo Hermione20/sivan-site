@@ -1,0 +1,473 @@
+---
+/**
+ * BlockToc — desktop right-column block-indicator Table of Contents.
+ *
+ * - Single absolutely-positioned thumb covering the visible heading range via clip-path.
+ * - Zero DOM geometry reads inside the scroll rAF path (offsets cached in ResizeObserver).
+ * - Supports `tocCompact` frontmatter compaction shared with Header's mobile TOC pill.
+ */
+import { iconHref } from "../assets/icons/index.js";
+import { folioT } from "../i18n/index.js";
+import { buildTocEntries, type TocNode } from "../lib/toc.js";
+
+const route = Astro.locals.starlightRoute as {
+  toc?: { items?: TocNode[] } | false;
+  entry?: { data?: { tocCompact?: unknown } };
+};
+
+const entries = buildTocEntries(
+  route?.toc ? (route.toc.items ?? []) : [],
+  route?.entry?.data?.tocCompact
+);
+
+const offset = (depth: number) => `${(Math.max(2, depth) - 1) * 12}px`;
+const tocTitle = folioT(Astro.locals, "folio.toc.title");
+const labelFold = folioT(Astro.locals, "folio.toc.fold");
+const labelUnfold = folioT(Astro.locals, "folio.toc.unfold");
+---
+
+{
+  entries.length > 0 && (
+    <nav class="folio-toc" data-folio-toc aria-label={tocTitle}>
+      <h3 class="folio-toc-title">
+        <svg
+          aria-hidden="true"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <use href={iconHref("list")} />
+        </svg>
+        {tocTitle}
+      </h3>
+      <div class="folio-toc-scroll" data-folio-toc-scroll>
+        <div class="folio-toc-items" data-folio-toc-items>
+          <div class="folio-toc-thumb" data-folio-toc-thumb aria-hidden="true" />
+          {entries.map(entry => (
+            <a
+              class="folio-toc-item"
+              href={`#${entry.slug}`}
+              data-folio-toc-item
+              data-folio-active="false"
+              data-depth={entry.depth}
+              data-parent-depth={entry.parentDepth}
+              style={`padding-inline-start:${offset(entry.depth)}`}
+            >
+              <span class="folio-toc-item-text">{entry.text}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+      <div class="folio-toc-actions" data-folio-toc-actions>
+        <button type="button" class="folio-toc-action" data-folio-toc-top>
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <use href={iconHref("arrow-up")} />
+          </svg>
+          <span>{folioT(Astro.locals, "folio.toc.backToTop")}</span>
+        </button>
+        <button
+          type="button"
+          class="folio-toc-action"
+          data-folio-toc-fold
+          data-label-fold={labelFold}
+          data-label-unfold={labelUnfold}
+          aria-expanded="true"
+        >
+          <svg
+            class="folio-toc-fold-icon"
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <use href={iconHref("chevrons-up")} />
+          </svg>
+          <span data-folio-toc-fold-label>{labelFold}</span>
+        </button>
+      </div>
+    </nav>
+  )
+}
+
+<style>
+  .folio-toc {
+    position: static;
+    height: auto;
+  }
+
+  .folio-toc-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-3);
+  }
+
+  .folio-toc-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--sl-color-fg) 18%, transparent) transparent;
+    max-height: calc(100vh - var(--sl-nav-height) - 5rem);
+    margin-block-start: 0.5rem;
+    padding-block: 0.75rem;
+    scroll-padding-block: 1rem;
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      white 16px,
+      white calc(100% - 16px),
+      transparent
+    );
+  }
+
+  .folio-toc-scroll::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  .folio-toc-scroll::-webkit-scrollbar-thumb {
+    border-radius: var(--folio-radius-full, 9999px);
+    background: color-mix(in srgb, var(--sl-color-fg) 18%, transparent);
+  }
+
+  .folio-toc-scroll::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--sl-color-fg) 32%, transparent);
+  }
+
+  .folio-toc-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  @media (min-width: 72rem) {
+    .folio-toc {
+      display: flex;
+      flex-direction: column;
+      block-size: 100%;
+      min-block-size: 0;
+    }
+
+    .folio-toc-scroll {
+      flex: 1 1 auto;
+      min-block-size: 0;
+      max-height: none;
+    }
+  }
+
+  .folio-toc-items {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .folio-toc-thumb {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--sl-color-fg) 10%, transparent);
+    clip-path: inset(0 0 100% round 8px);
+  }
+
+  .folio-toc-thumb[data-ready] {
+    transition: clip-path 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .folio-toc-item {
+    position: relative;
+    z-index: 1;
+    display: block;
+    padding-block: 0.25rem;
+    padding-inline-end: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-3);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: color 150ms ease;
+  }
+
+  .folio-toc-item:hover {
+    color: var(--sl-color-text-accent);
+  }
+
+  .folio-toc-item[data-folio-active="true"] {
+    color: var(--sl-color-fg);
+    font-weight: 500;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .folio-toc-thumb[data-ready] {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const tocRefreshers = new WeakMap<HTMLElement, () => void>();
+  const TOC_STATE_KEY = "folio-toc-folded";
+  const tocBreakpointMq = matchMedia("(min-width: 50rem)");
+
+  function tocReallyVisible(): boolean {
+    const nav = document.querySelector<HTMLElement>("[data-folio-toc]");
+    if (!nav) return false;
+    const style = getComputedStyle(nav);
+    return (
+      style.display !== "none" && style.visibility !== "hidden" && nav.getClientRects().length > 0
+    );
+  }
+
+  let tocCleanup: (() => void) | null = null;
+  let activeTocNav: HTMLElement | null = null;
+
+  const readTocFolded = (): boolean => {
+    try {
+      return localStorage.getItem(TOC_STATE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  };
+
+  function setTocFolded(nav: HTMLElement, folded: boolean, persist: boolean): void {
+    nav.toggleAttribute("data-folded", folded);
+    const fold = nav.querySelector<HTMLElement>("[data-folio-toc-fold]");
+    if (fold) {
+      fold.setAttribute("aria-expanded", String(!folded));
+      const label = fold.querySelector<HTMLElement>("[data-folio-toc-fold-label]");
+      if (label) {
+        label.textContent = folded
+          ? fold.dataset.labelUnfold || "Expand TOC"
+          : fold.dataset.labelFold || "Collapse TOC";
+      }
+    }
+    if (persist) {
+      try {
+        localStorage.setItem(TOC_STATE_KEY, folded ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!folded) tocRefreshers.get(nav)?.();
+  }
+
+  function initToc(): void {
+    const nav = document.querySelector<HTMLElement>("[data-folio-toc]");
+    if (!nav || nav.dataset.folioInit) return;
+    nav.dataset.folioInit = "1";
+    if (readTocFolded()) setTocFolded(nav, true, false);
+
+    const scrollBox = nav.querySelector<HTMLElement>("[data-folio-toc-scroll]");
+    const itemsBox = nav.querySelector<HTMLElement>("[data-folio-toc-items]");
+    const thumb = nav.querySelector<HTMLElement>("[data-folio-toc-thumb]");
+    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>("[data-folio-toc-item]"));
+    if (!scrollBox || !itemsBox || !thumb || links.length === 0) return;
+
+    const itemPos: [number, number][] = [];
+    const docLinks: number[] = [];
+    const docTops: number[] = [];
+    let itemsHeight = 0;
+    let navPadPx = 4 * 16 + 24;
+
+    const measure = () => {
+      navPadPx =
+        (parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue("--sl-nav-height")
+        ) || 4) *
+          16 +
+        24;
+      itemPos.length = 0;
+      docLinks.length = 0;
+      docTops.length = 0;
+      const base = window.scrollY;
+      links.forEach((link, i) => {
+        const el = document.getElementById(
+          decodeURIComponent((link.getAttribute("href") ?? "").slice(1))
+        );
+        if (!el) return;
+        docTops.push(el.getBoundingClientRect().top + base);
+        docLinks.push(i);
+        itemPos[i] = [link.offsetTop, link.offsetTop + link.offsetHeight];
+      });
+      itemsHeight = itemsBox.clientHeight;
+    };
+
+    const lowerBound = (bound: number): number => {
+      let lo = 0;
+      let hi = docTops.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (docTops[mid] < bound) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    };
+
+    const activeIdx = new Set<number>();
+    let ariaIdx = -1;
+    const setActiveRange = (first: number, last: number) => {
+      const next = new Set<number>();
+      for (let k = first; k <= last; k++) next.add(docLinks[k]);
+      for (const i of activeIdx) {
+        if (!next.has(i)) links[i].setAttribute("data-folio-active", "false");
+      }
+      for (const i of next) {
+        if (!activeIdx.has(i)) links[i].setAttribute("data-folio-active", "true");
+      }
+      activeIdx.clear();
+      for (const i of next) activeIdx.add(i);
+      const nextAria = first >= 0 && docLinks[first] !== undefined ? docLinks[first] : -1;
+      if (nextAria !== ariaIdx) {
+        if (ariaIdx >= 0 && links[ariaIdx]) links[ariaIdx].setAttribute("aria-current", "false");
+        if (nextAria >= 0) links[nextAria].setAttribute("aria-current", "true");
+        ariaIdx = nextAria;
+      }
+    };
+
+    const hideThumb = () => {
+      thumb.style.clipPath = "inset(0 0 100% round 8px)";
+    };
+
+    let lastFirst = -1;
+    let lastLast = -1;
+    let raf = 0;
+
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (docTops.length === 0) return;
+        const top = window.scrollY + navPadPx;
+        const bottom = window.scrollY + window.innerHeight;
+        let first = lowerBound(top);
+        let last = lowerBound(bottom) - 1;
+        if (first > last) {
+          const passed = first - 1;
+          if (passed < 0) {
+            if (lastFirst === -1) return;
+            lastFirst = lastLast = -1;
+            hideThumb();
+            setActiveRange(-1, -1);
+            return;
+          }
+          first = last = passed;
+        }
+        if (first === lastFirst && last === lastLast) return;
+        lastFirst = first;
+        lastLast = last;
+
+        const p1 = itemPos[docLinks[first]];
+        const p2 = itemPos[docLinks[last]];
+        if (p1 && p2) {
+          thumb.style.clipPath = `inset(${p1[0]}px 0 ${Math.max(0, itemsHeight - p2[1])}px round 8px)`;
+        }
+        setActiveRange(first, last);
+        if (p1 && scrollBox.scrollHeight > scrollBox.clientHeight) {
+          scrollBox.scrollTop = Math.max(0, p1[0] - scrollBox.clientHeight / 2);
+        }
+      });
+    };
+
+    const ro = new ResizeObserver(() => {
+      measure();
+      lastFirst = -1;
+      lastLast = -1;
+      onScroll();
+      if (!thumb.hasAttribute("data-ready")) {
+        requestAnimationFrame(() => thumb.setAttribute("data-ready", ""));
+      }
+    });
+    ro.observe(itemsBox);
+    ro.observe(document.documentElement);
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+
+    tocRefreshers.set(nav, () => {
+      measure();
+      lastFirst = -1;
+      lastLast = -1;
+      onScroll();
+    });
+
+    activeTocNav = nav;
+    tocCleanup = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      ro.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      tocRefreshers.delete(nav);
+      delete nav.dataset.folioInit;
+      if (activeTocNav === nav) activeTocNav = null;
+      tocCleanup = null;
+    };
+  }
+
+  const scrollPageTop = (): void => {
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
+  };
+
+  document.addEventListener("click", event => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest("[data-folio-toc-top]")) {
+      scrollPageTop();
+      return;
+    }
+    const fold = target.closest<HTMLElement>("[data-folio-toc-fold]");
+    if (fold) {
+      const nav = fold.closest<HTMLElement>("[data-folio-toc]");
+      if (!nav) return;
+      setTocFolded(nav, !nav.hasAttribute("data-folded"), true);
+    }
+  });
+
+  function syncToc(): void {
+    const nav = document.querySelector<HTMLElement>("[data-folio-toc]");
+    if (activeTocNav && activeTocNav !== nav) {
+      tocCleanup?.();
+    }
+    if (nav && tocReallyVisible()) initToc();
+    else tocCleanup?.();
+  }
+
+  tocBreakpointMq.addEventListener("change", syncToc);
+  document.addEventListener("folio:prefs-changed", syncToc);
+  window.addEventListener("resize", syncToc, { passive: true });
+  syncToc();
+  document.addEventListener("astro:before-swap", () => {
+    tocCleanup?.();
+  });
+  document.addEventListener("astro:page-load", syncToc);
+  document.addEventListener("folio:content-unlocked", () => {
+    const nav = document.querySelector<HTMLElement>("[data-folio-toc]");
+    if (nav) tocRefreshers.get(nav)?.();
+  });
+</script>
