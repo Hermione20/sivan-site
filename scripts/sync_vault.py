@@ -153,7 +153,17 @@ def main():
     src_md = {}
     src_img = {}
     for root, dirs, files in os.walk(VAULT):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in EXCLUDE]
+        # Never treat the site workspace itself, dependency/build folders or
+        # hidden folders as vault content. On CI the build command clones the
+        # site template into the vault checkout (ROOT == <vault>/site), and its
+        # node_modules contain hundreds of readme.md files.
+        dirs[:] = [
+            d for d in dirs
+            if not d.startswith(".")
+            and d not in EXCLUDE
+            and d not in {"node_modules", "dist"}
+            and (Path(root) / d) != ROOT
+        ]
         for f in files:
             if f in EXCLUDE or f.startswith("."):
                 continue
