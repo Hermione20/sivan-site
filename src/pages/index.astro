@@ -1,0 +1,97 @@
+---
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import groups from '../data/sidebar.json';
+import stats from '../data/stats.json';
+
+const docs = await getCollection('docs');
+const words = docs.reduce((sum, d) => sum + (d.body?.length ?? 0), 0);
+const tagSet = new Set(docs.flatMap((d) => (d.data.tags ?? []) as string[]));
+
+const urlOf = (id: string) => '/' + id.replace(/\.mdx?$/, '').toLowerCase() + '/';
+
+const cards = groups.map((g: { label: string; directory: string }) => {
+  const items = docs.filter((d) => d.id.startsWith(g.directory + '/'));
+  const overview = items.find((d) => /_phase-overview|_week-overview|_moc|_learning_guide/.test(d.id));
+  const first = overview ?? items[0];
+  return {
+    label: g.label,
+    directory: g.directory,
+    count: items.length,
+    href: first ? urlOf(first.id) : '#',
+  };
+});
+
+const recent = [...docs]
+  .sort((a, b) => String(b.data.pubDate ?? '').localeCompare(String(a.data.pubDate ?? '')))
+  .slice(0, 12);
+---
+
+<StarlightPage
+  frontmatter={{
+    title: '首页',
+    description: '由 Obsidian 笔记自动构建的个人知识站',
+  }}
+  hasSidebar={false}
+>
+  <div class="hero-intro">
+    <h1>Sivan</h1>
+    <p>
+      由本地 Obsidian 笔记自动同步生成：按目录组织，保留双链、公式与提示块，
+      支持全文检索、明暗主题与直接打印。
+    </p>
+    <div class="hero-actions">
+      <a class="action primary" href={cards.find((c) => c.directory === 'phase-1-foundation')?.href ?? '#'}>按阶段开始浏览</a>
+      <a class="action" href={cards.find((c) => c.directory === 'overview')?.href ?? '#'}>阅读总导航</a>
+    </div>
+  </div>
+
+  <div class="hero-grid">
+    <div class="stat-card"><div class="stat-num">{docs.length}</div><div class="stat-label">总文章</div></div>
+    <div class="stat-card"><div class="stat-num">{(words / 10000).toFixed(1)}万</div><div class="stat-label">总字数</div></div>
+    <div class="stat-card"><div class="stat-num">{tagSet.size}</div><div class="stat-label">标签</div></div>
+    <div class="stat-card"><div class="stat-num">{stats.links}</div><div class="stat-label">已修复双链</div></div>
+  </div>
+
+  <h2>分类导航</h2>
+  <p class="phase-meta">按笔记目录浏览，点击进入阅读。</p>
+  <div class="hero-grid">
+    {cards.map((c) => (
+      <a class="phase-card" href={c.href}>
+        <h3>{c.label}</h3>
+        <div class="phase-meta">{c.count} 篇文章 · {c.directory}/</div>
+      </a>
+    ))}
+  </div>
+
+  <h2>最近入库</h2>
+  <ul class="recent-list">
+    {recent.map((d) => (
+      <li>
+        <a href={urlOf(d.id)}>{d.data.title}</a>
+        {d.data.pubDate && <span class="phase-meta"> · {String(d.data.pubDate)}</span>}
+      </li>
+    ))}
+  </ul>
+
+  <p class="phase-meta print-hide">
+    内容源：<code>{stats.source}</code> · 运行 <code>npm run sync</code> 可从 Obsidian 重新同步。
+  </p>
+
+  <style>
+    .hero-intro { margin-bottom: 2rem; }
+    .hero-intro h1 { font-size: 2.1rem; margin-bottom: 0.75rem; }
+    .hero-intro p { color: var(--sl-color-gray-3); max-width: 60ch; line-height: 1.7; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+    .action {
+      display: inline-block;
+      padding: 0.55rem 1.1rem;
+      border: 1px solid var(--sl-color-gray-5);
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .action.primary { background: var(--sl-color-accent); border-color: var(--sl-color-accent); color: var(--sl-color-white); }
+    .recent-list { line-height: 1.9; padding-left: 1.2rem; }
+  </style>
+</StarlightPage>
