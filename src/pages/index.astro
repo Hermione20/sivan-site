@@ -1,6 +1,6 @@
 ---
 import { getCollection, render } from 'astro:content';
-import SivanPage from '../components/SivanPage.astro';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { getAllEntries, groupEntries, urlOf } from '../lib/content';
 
 const docs = await getCollection('docs');
@@ -13,7 +13,7 @@ const notes = new Map(await Promise.all(docs.map(async (doc) => {
   }] as const;
 })));
 ---
-<SivanPage frontmatter={{ title: '学习笔记', description: '查找笔记、定位章节，继续上次的阅读。' }}>
+<StarlightPage hasSidebar={false} frontmatter={{ template: 'splash', title: '学习笔记', description: '查找笔记、定位章节，继续上次的阅读。' }}>
   <div id="library" class="not-content" data-pagefind-ignore>
     <div class="mast">
       <h1>学习笔记</h1>
@@ -60,7 +60,7 @@ const notes = new Map(await Promise.all(docs.map(async (doc) => {
       </section>
     ))}
   </div>
-</SivanPage>
+</StarlightPage>
 <style>
   #library { max-width: 48rem; margin: 1.5rem auto 3rem; color: var(--sl-color-text); }
   #library [hidden] { display: none; }

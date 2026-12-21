@@ -1,16 +1,16 @@
 ---
-import SivanPage from '../components/SivanPage.astro';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 ---
 
-<SivanPage
-  frontmatter={{ title: '关于', description: '关于本站' }}
+<StarlightPage
+  hasSidebar={false} frontmatter={{ template: 'splash', title: '关于', description: '关于本站' }}
 >
-  <div class="sv-page not-content">
-    <header class="sv-head">
+  <div class="not-content">
+    <header>
       <h1>关于</h1>
       <p>Sivan · 个人知识库</p>
     </header>
-    <div class="sv-prose">
+    <div class="sl-markdown-content">
       <p>
         这里是 Sivan 的个人知识库，用来存放学习过程中整理下来的笔记、问答与练习。
         内容按主题成册，尽量把零散的理解沉淀成可以反复调用的知识。
@@ -26,6 +26,8 @@ import SivanPage from '../components/SivanPage.astro';
         <li>独立的 HTML 页面会原样发布，与普通文章一起列出；</li>
         <li>在笔记顶部的 frontmatter 中写 <code>tags: [标签一, 标签二]</code> 即可按标签归类。</li>
       </ul>
+      <h2>订阅</h2>
+      <p>使用 <a href="/rss.xml">RSS 订阅</a>接收最新笔记。</p>
     </div>
   </div>
-</SivanPage>
+</StarlightPage>

@@ -29,7 +29,8 @@ npm run dev
 - 右上角的阅读设置和调色盘用于调整字体、正文宽度与纸张颜色。
 - 通过 `/search/` 搜索正文。通过 `/mindmap/` 打开思维导图工作台。
 - Markdown 文档默认显示打印入口。独立 HTML 练习册沿用原有页面和脚本。
-- 自定义首页和列表页共用 `src/components/SivanPage.astro`。原生文档页使用 Folio 的页眉、目录和页脚。
+- 分类、标签详情、归档和 RSS 使用 Folio 原生路由，文章页使用 Folio 的 PostRows。页脚由主题负责，移动端导航由 `src/components/PageTitle.astro` 在 Folio 标题旁补充。
+- 升级 Folio 时，保留 `vendor/folio/routes/` 中分类总览、分类分支、归档和 RSS 对 `src/lib/folio-entries.ts` 的数据适配，确保独立 HTML 练习册也在列表中。
 - `npm run verify` 检查仓库自带的样例。线上构建还会从 sivan-vault 同步笔记，修改主题后需要触发该仓库的 Workers Builds。
 
 ## 使用笔记目录

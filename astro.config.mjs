@@ -1,3 +1,4 @@
+import { categoryTree } from './src/lib/folio-categories.mjs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { unified } from '@astrojs/markdown-remark';
@@ -28,32 +29,26 @@ export default defineConfig({
         root: { label: '简体中文', lang: 'zh-CN' },
       },
       sidebar,
+      components: { PageTitle: './src/components/PageTitle.astro' },
       // Avoid duplicate hits from listing pages and printable copies.
-      pagefind: { index: { excludeSelectors: ['.sv-page', '.print-page', '#library'] } },
+      pagefind: { index: { excludeSelectors: ['.print-page', '#library'] } },
       plugins: [
         folio({
           nav,
           perf: { prosePatch: 'apply' },
           prefs: true,
-          answers: false,
+          answers: true,
           print: true,
           mindmap: true,
           search: 'page',
-          // Sivan's index pages include standalone HTML as well as Markdown.
-          categories: false,
-          tags: false,
-          archives: false,
-          seo: { rss: false },
+          categories: { tree: categoryTree(sidebar), skipTopLevel: ['about', 'articles'] },
+          tags: true,
+          archives: { basePath: '/archive' },
+          seo: { rss: true },
           footer: {
+            brand: { label: 'Sivan', href: '/' },
             poweredBy: true,
-            links: [
-              { label: '首页', href: '/' },
-              { label: '分类', href: '/categories/' },
-              { label: '归档', href: '/archive/' },
-              { label: '关于', href: '/about/' },
-              { label: 'RSS', href: '/rss.xml' },
-              { label: '网站地图', href: '/sitemap-index.xml' },
-            ],
+            relatedPosts: { limit: 4 },
           },
         }),
       ],

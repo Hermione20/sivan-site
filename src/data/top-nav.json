@@ -1,14 +1,26 @@
 [
   {
-    "label": "全部文章",
+    "label": "文章",
     "href": "/articles/"
+  },
+  {
+    "label": "分类",
+    "href": "/categories/"
   },
   {
     "label": "标签",
     "href": "/tags/"
   },
   {
-    "label": "思维导图",
+    "label": "归档",
+    "href": "/archive/"
+  },
+  {
+    "label": "导图",
     "href": "/mindmap/"
+  },
+  {
+    "label": "关于",
+    "href": "/about/"
   }
 ]

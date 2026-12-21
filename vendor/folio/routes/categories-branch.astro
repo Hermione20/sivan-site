@@ -1,5 +1,5 @@
 ---
-import { getCollection } from "astro:content";
+import { folioEntries } from "../../../src/lib/folio-entries";
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
 import folioConfig from "virtual:starlight-theme-folio/config";
 import CategorySubTree, { type CategoryTreeBranch } from "../components/CategorySubTree.astro";
@@ -73,7 +73,7 @@ const pubTime = (raw?: Date | string): number => {
   return Number.isFinite(t) ? t : 0;
 };
 
-const allDocs = ((await getCollection("docs")) as CategoryDoc[])
+const allDocs = ((await folioEntries()) as CategoryDoc[])
   .filter(entry => {
     const data = entry.data;
     if (data.draft === true || data.unlisted === true || data.template === "splash") return false;

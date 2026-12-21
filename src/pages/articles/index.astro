@@ -1,27 +1,23 @@
 ---
-import SivanPage from '../../components/SivanPage.astro';
-import { getAllEntries, sortByDateDesc } from '../../lib/content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import PostRows from 'starlight-theme-folio/components/PostRows.astro';
+import { folioEntries } from '../../lib/folio-entries';
+import { urlOf } from '../../lib/content';
 
-const entries = sortByDateDesc(await getAllEntries());
+const posts = (await folioEntries())
+  .filter(({data}) => !('draft' in data && data.draft) && !('unlisted' in data && data.unlisted))
+  .map(({id, data}) => ({
+    id,
+    title: data.title,
+    href: urlOf(id),
+    description: data.description,
+    pubDatetime: data.pubDatetime,
+  }))
+  .sort((a,b) => (b.pubDatetime?.getTime() ?? 0) - (a.pubDatetime?.getTime() ?? 0));
 ---
-
-<SivanPage
-  frontmatter={{ title: '文章', description: '全部文章列表' }}
->
-  <div class="sv-page not-content">
-    <header class="sv-head">
-      <h1>文章</h1>
-      <p>共 {entries.length} 篇，按更新日期排列。</p>
-    </header>
-    <ul class="sv-list">
-      {entries.map((e) => (
-        <li>
-          <a href={e.href}>
-            <span class="sv-title">{e.title}</span>
-            <span class="sv-date">{e.date}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
+<StarlightPage frontmatter={{ template: 'splash', title: '文章', pagefind: false }}>
+  <div class="not-content" data-pagefind-ignore>
+    <h1>全部文章</h1>
+    <PostRows posts={posts} latest latestLabel="最新" undatedLabel="未标注日期" lang="zh-CN" morph />
   </div>
-</SivanPage>
+</StarlightPage>

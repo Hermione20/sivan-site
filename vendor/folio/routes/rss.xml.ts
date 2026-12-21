@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getCollection } from "astro:content";
+import { folioEntries } from "../../../src/lib/folio-entries";
 import folioConfig from "virtual:starlight-theme-folio/config";
 
 function escapeXml(input: string): string {
@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ site }) => {
   const limit = rssCfg ? rssCfg.limit : 50;
   const prefix = rssCfg ? rssCfg.contentPrefix : "";
 
-  const rawDocs = (await getCollection("docs")) as Array<{
+  const rawDocs = (await folioEntries()) as Array<{
     id: string;
     data: {
       title?: string;

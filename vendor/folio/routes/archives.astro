@@ -1,5 +1,5 @@
 ---
-import { getCollection } from "astro:content";
+import { folioEntries } from "../../../src/lib/folio-entries";
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
 import folioConfig from "virtual:starlight-theme-folio/config";
 import PostRows from "../components/PostRows.astro";
@@ -14,7 +14,7 @@ const localeCtx = resolveLocaleFromAstro(Astro.locals, Astro.url, folioConfig.si
 const lang = localeCtx.lang;
 const labels = getFolioLabels(lang);
 
-const docs = filterDocsForFeed((await getCollection("docs")) as ArchiveTagDoc[], {
+const docs = filterDocsForFeed((await folioEntries()) as ArchiveTagDoc[], {
   localeCode: localeCtx.code,
   site: folioConfig.site,
   contentPrefix: archivesCfg ? archivesCfg.contentPrefix : "",
