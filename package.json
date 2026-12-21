@@ -10,7 +10,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "sync": "python scripts/sync_vault.py",
-    "sync:build": "python scripts/sync_vault.py && npm run build"
+    "sync:build": "python scripts/sync_vault.py && npm run build",
+    "publish:direct": "python scripts/publish_direct.py"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "wrangler": "^4.176.0"
   }
 }
