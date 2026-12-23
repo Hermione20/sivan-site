@@ -6,8 +6,6 @@ dist/
 .env
 .env.*
 src/data/cloud-config.json
-.folio-demo.json
-.folio-journal.json
 
 __pycache__/
 *.pyc

@@ -67,17 +67,3 @@ class VaultSync(unittest.TestCase):
         self.assertEqual([f["label"] for f in folders], ["嵌入式"])
         self.assertEqual(folders[0]["items"][0]["label"], "SPI 原理")
         self.assertTrue(folders[0]["items"][0]["link"].startswith("/notes/"))
-
-    def test_diary_files_are_excluded(self):
-        (self.vault / "hello.md").write_text("# Hello")
-        for folder in ("锑记事", "private"):
-            d = self.vault / folder
-            d.mkdir()
-            for ext in ("md", "html", "jpg"):
-                (d / ("sensitive." + ext)).write_text("PRIVATE_MARKER")
-        result = self.sync(self.vault)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        for folder in ("public", "src"):
-            for file in (self.project / folder).rglob("*"):
-                if file.is_file():
-                    self.assertNotIn(b"PRIVATE_MARKER", file.read_bytes())

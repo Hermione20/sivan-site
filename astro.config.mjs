@@ -1,4 +1,3 @@
-import sitemap from '@astrojs/sitemap';
 import { categoryTree } from './src/lib/folio-categories.mjs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
@@ -14,7 +13,6 @@ export default defineConfig({
   scopedStyleStrategy: 'where',
   site: 'https://tcsivan.asia',
   integrations: [
-    sitemap({ filter: url => !new URL(url).pathname.startsWith('/diary/') }),
     {
       name: 'sivan-reading',
       hooks: {
@@ -40,11 +38,10 @@ export default defineConfig({
           perf: { prosePatch: 'apply' },
           prefs: true,
           answers: true,
-          encrypted: true,
           print: true,
           mindmap: true,
           search: 'page',
-          categories: { tree: categoryTree(sidebar), skipTopLevel: ['about', 'articles', 'diary'] },
+          categories: { tree: categoryTree(sidebar), skipTopLevel: ['about', 'articles'] },
           tags: true,
           archives: { basePath: '/archive' },
           seo: { rss: true },
