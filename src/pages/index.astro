@@ -6,7 +6,7 @@ import { getAllEntries, groupEntries, urlOf } from '../lib/content';
 const docs = await getCollection('docs');
 const groups = groupEntries(await getAllEntries(docs));
 const notes = new Map(await Promise.all(docs.map(async (doc) => {
-  const { headings } = await render(doc);
+  const { headings } = doc.data.contentPassword ? { headings: [] } : await render(doc);
   return [urlOf(doc.id), {
     tags: doc.data.tags,
     sections: headings.filter(h => h.depth === 2 || h.depth === 3),

@@ -37,6 +37,7 @@ export default defineConfig({
           nav,
           perf: { prosePatch: 'apply' },
           prefs: true,
+          encrypted: true,
           answers: true,
           print: true,
           mindmap: true,

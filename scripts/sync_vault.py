@@ -20,7 +20,7 @@ IMAGES = ROOT / "public" / "images"
 PREFIX = "10.learning/embedded/"
 
 # Personal / scratch files that should not be published by default.
-EXCLUDE = {"未命名.md", "用浅显的心理学剖析自己.md", "欢迎.md", ".obsidian"}
+EXCLUDE = {"用浅显的心理学剖析自己.md", "欢迎.md", ".obsidian"}
 
 ROOT_FILE_ALIASES = {
     "F407学习笔记.md": "notes/f407-notes.md",
@@ -156,7 +156,29 @@ def parse_fm(text: str):
         k, v = k.strip(), v.strip()
         if not k:
             continue
-        if v.startswith("[") and v.endswith("]"):
+        if k == "contentPassword":
+            if k in meta:
+                raise SystemExit("Duplicate contentPassword")
+            if v.startswith('"'):
+                try:
+                    value, end = json.JSONDecoder().raw_decode(v)
+                except ValueError:
+                    raise SystemExit("Invalid quoted contentPassword") from None
+                if v[end:].strip() and not v[end:].strip().startswith("#"):
+                    raise SystemExit("Invalid contentPassword suffix")
+            elif v.startswith("'"):
+                match = re.fullmatch(r"'((?:[^']|'')*)'\s*(?:#.*)?", v)
+                if not match:
+                    raise SystemExit("Invalid quoted contentPassword")
+                value = match[1].replace("''", "'")
+            else:
+                value = re.split(r"\s+#", v, 1)[0]
+                if value.startswith(("#", "|", ">", "[", "{")):
+                    raise SystemExit("Quote contentPassword as a single-line string")
+            if not value.strip() or value != value.strip() or not value.isprintable():
+                raise SystemExit("Invalid contentPassword. Use a nonempty single-line string.")
+            meta[k] = value
+        elif v.startswith("[") and v.endswith("]"):
             items = [x.strip().strip("'\"") for x in v[1:-1].split(",") if x.strip()]
             meta[k] = items
         elif v == "":
@@ -164,6 +186,18 @@ def parse_fm(text: str):
         else:
             meta[k] = v.strip("'\"")
         last_key = k
+    return meta, body
+
+
+def read_note(full):
+    text = strip_empty_leading_fm(full.read_text(encoding="utf-8-sig", errors="replace"))
+    meta, body = parse_fm(text)
+    password = meta.get("contentPassword")
+    if "contentPassword" in meta:
+        if not isinstance(password, str) or not password.strip():
+            raise SystemExit("Invalid contentPassword. Use a nonempty single-line string.")
+    elif re.search(r"(?im)^\s*['\"]?contentpassword['\"]?\s*:", text):
+        raise SystemExit("Check contentPassword spelling and frontmatter delimiters.")
     return meta, body
 
 
@@ -263,7 +297,10 @@ def main():
             and (Path(root) / d) != ROOT
         ]
         for f in files:
-            if f in EXCLUDE or f.startswith("."):
+            if f == "未命名.md":
+                if not read_note(Path(root) / f)[0].get("contentPassword"):
+                    continue
+            elif f in EXCLUDE or f.startswith("."):
                 continue
             full = Path(root) / f
             rel = full.relative_to(VAULT).as_posix()
@@ -483,13 +520,18 @@ def main():
     for low, full in sorted(src_md.items()):
         key = low[:-3] if low.endswith(".md") else low
         out_rel = out_by_src[key]
-        raw = full.read_text(encoding="utf-8", errors="ignore")
-        text = strip_empty_leading_fm(raw)
-        meta, body = parse_fm(text)
-        title = human_title(out_rel, meta, body, full.name)
-        body = strip_title_heading(body, title)
-        desc = description_from(body)
-        body = convert_body(body, out_rel, stats)
+        meta, body = read_note(full)
+        password = meta.get("contentPassword")
+        if password:
+            title = meta.get("title") or full.stem
+            desc = "输入密码后阅读"
+            # Keep private link targets out of the broken-link build log.
+            body = convert_body(body, out_rel, {**stats, "broken_links": [], "broken_imgs": []})
+        else:
+            title = human_title(out_rel, meta, body, full.name)
+            body = strip_title_heading(body, title)
+            desc = description_from(body)
+            body = convert_body(body, out_rel, stats)
         rel_orig = full.relative_to(VAULT).as_posix()
         nav_md.append({
             "title": title,
@@ -506,6 +548,8 @@ def main():
             f"title: {yaml_quote(title)}",
             f"description: {yaml_quote(desc or title)}",
         ]
+        if password:
+            front.extend([f"contentPassword: {yaml_quote(password)}", "tableOfContents: false", "printable: false"])
         if tags:
             front.append("tags: [" + ", ".join(yaml_quote(t) for t in tags[:12]) + "]")
         if meta.get("created"):

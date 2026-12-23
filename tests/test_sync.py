@@ -37,6 +37,22 @@ class VaultSync(unittest.TestCase):
                 self.assertNotEqual(self.sync(source).returncode, 0)
                 self.assertEqual(old.read_text(), "old")
 
+    def test_native_password_does_not_generate_public_excerpt(self):
+        folder = self.vault / "锑记事"
+        folder.mkdir()
+        note = folder / "未命名.md"
+        note.write_text('---\ncontentPassword: "001#test"\n---\n# Secret\nHidden text', encoding="utf-8")
+        result = self.sync(self.vault)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        front, body = next(self.docs.rglob("*.md")).read_text(encoding="utf-8").split("---\n", 2)[1:]
+        self.assertIn('contentPassword: "001#test"', front)
+        self.assertIn("tableOfContents: false", front)
+        self.assertNotIn("Secret", front)
+        self.assertNotIn("Hidden", front)
+        self.assertIn("Hidden text", body)
+        note.write_text('---\ncontentPassword: ""\n---\nPrivate', encoding="utf-8")
+        self.assertNotEqual(self.sync(self.vault).returncode, 0)
+
     def test_html_without_markdown_has_a_category(self):
         (self.vault / "guide.html").write_text("<title>Guide</title>")
         result = self.sync(self.vault)
