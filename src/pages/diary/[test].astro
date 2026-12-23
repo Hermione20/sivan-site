@@ -1,0 +1,30 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { encryptedGate } from 'starlight-theme-folio/lib/kit/encrypted.ts';
+import { parseProtectedPayload } from 'starlight-theme-folio/lib/kit/protected-content.ts';
+
+export function getStaticPaths() {
+  const file = '.folio-demo.json';
+  if (!existsSync(file)) return [];
+  const payload = parseProtectedPayload(JSON.parse(readFileSync(file, 'utf8')));
+  return [{ params: { test: 'test' }, props: { payload } }];
+}
+const { payload } = Astro.props;
+const labels = {
+  title: '锑记事 · 加密测试', description: '输入测试密码，在本机解锁正文。',
+  placeholder: '测试密码', unlock: '解锁', showPassword: '显示密码',
+  hidePassword: '隐藏密码', errorMessage: '未能解锁，请检查密码。',
+};
+---
+<StarlightPage hasSidebar={false} frontmatter={{
+  title: '加密测试', template: 'splash', pagefind: false, printable: false,
+  head: [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex,nofollow' } }],
+}}>
+  <div class="folio-encrypted not-content" data-folio-encrypted data-pagefind-ignore
+    data-folio-encrypted-page data-folio-encrypted-scope={payload.scope}>
+    <script type="application/json" data-folio-encrypted-payload set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
+    <Fragment set:html={encryptedGate({ labels })} />
+    <div class="folio-encrypted-content folio-prose-slot" data-folio-encrypted-content hidden></div>
+  </div>
+</StarlightPage>

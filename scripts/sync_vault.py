@@ -239,6 +239,24 @@ def strip_title_heading(body: str, title: str) -> str:
     return body
 
 
+def sync_encrypted_demo():
+    # Only pass the Folio ciphertext to Astro, never export the surrounding note.
+    target = ROOT / ".folio-demo.json"
+    source = VAULT / "锑记事" / "加密测试.md"
+    if target.exists():
+        target.unlink()
+    if not source.is_file() or source.is_symlink():
+        return
+    blocks = re.findall(r"^```folio-encrypted\n([^\n]+)\n```$", source.read_text(encoding="utf-8"), re.M)
+    if len(blocks) != 1:
+        raise SystemExit("Expected one encrypted demo payload")
+    data = json.loads(blocks[0])
+    keys = {"v", "alg", "kdf", "hash", "iterations", "salt", "iv", "ciphertext", "contentType", "scope"}
+    if set(data) != keys or data["scope"] != "sivan:diary-demo":
+        raise SystemExit("Invalid encrypted demo metadata")
+    target.write_text(json.dumps(data), encoding="utf-8")
+
+
 def main():
     if not VAULT.is_dir():
         raise SystemExit(f"Vault not found: {VAULT}")
@@ -246,6 +264,9 @@ def main():
     if VAULT.resolve() == ROOT.resolve():
         raise SystemExit("The project root cannot be used as a vault.")
 
+    if VAULT.name == "锑记事" or VAULT.name.lower() == "private":
+        raise SystemExit("Private folders cannot be used as the publication root.")
+    sync_encrypted_demo()
     # 1. Discover source md files, standalone html pages and images.
     src_md = {}
     src_html = {}
@@ -259,7 +280,7 @@ def main():
             d for d in dirs
             if not d.startswith(".")
             and d not in EXCLUDE
-            and d not in {"node_modules", "dist"}
+            and d.lower() not in {"node_modules", "dist", "private", "锑记事"}
             and (Path(root) / d) != ROOT
         ]
         for f in files:
