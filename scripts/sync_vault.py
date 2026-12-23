@@ -45,7 +45,7 @@ PHASE_LABELS = {
     "phase-4-project": "阶段四 · 项目实战",
     "resources": "资源与工具",
     "templates": "模板",
-    "notes": "学习笔记",
+    "notes": "笔记",
 }
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
@@ -87,7 +87,7 @@ def html_visible_chars(data: bytes) -> int:
     return len(re.sub(r"\s+", "", s))
 
 
-def build_nav(entries, root_label: str):
+def build_nav(entries):
     """Build a Starlight sidebar group from published articles.
 
     Folder labels keep the original Obsidian folder names (e.g. 嵌入式, Q&A)
@@ -109,7 +109,7 @@ def build_nav(entries, root_label: str):
             items.append({"label": link["title"], "link": link["href"]})
         return items
 
-    return {"label": root_label, "items": render(tree)}
+    return render(tree)
 
 
 def norm(s: str) -> str:
@@ -216,8 +216,19 @@ def safe_segment(part: str) -> str:
     return "note-" + h + ext
 
 
+def published_path(rel):
+    # Keep existing bookmarks after the first vault reorganization.
+    parent, _, rest = rel.partition("/")
+    if parent == "学习笔记" and (
+        rest.lower().startswith(("嵌入式/", "q&a/")) or rest == "embedded-c.html"
+    ):
+        return rest
+    return rel
+
+
 def out_rel_for(rel: str) -> str:
     rel = rel.replace("\\", "/")
+    rel = published_path(rel)
     if rel in ROOT_FILE_ALIASES:
         return ROOT_FILE_ALIASES[rel]
     if rel.startswith(PREFIX):
@@ -327,6 +338,8 @@ def main():
         if key.startswith(PREFIX):
             out_by_src.setdefault(key[len(PREFIX):], out_by_src[key])
     by_basename = {}
+    if len({out_by_src[low[:-3]] for low in src_md}) != len(src_md):
+        raise SystemExit("Two notes share a published URL. Rename one of the notes before syncing.")
     for key, out_rel in out_by_src.items():
         base = Path(key).name
         by_basename.setdefault(base, []).append(out_rel)
@@ -365,7 +378,7 @@ def main():
     html_pages = []
     seen_digest = set()
     used_routes = set()
-    for low in sorted(src_html):
+    for low in sorted(src_html, key=published_path):
         full = src_html[low]
         data = full.read_bytes()
         digest = hashlib.md5(data).hexdigest()
@@ -375,7 +388,7 @@ def main():
             continue
         seen_digest.add(digest)
         rel = full.relative_to(VAULT).as_posix()
-        parts = rel.split("/")
+        parts = published_path(rel).split("/")
         out_parts = [safe_segment(p) for p in parts[:-1]] + [safe_segment(full.stem)]
         slug = "/".join(out_parts).lower()
         route = f"/notes/{slug}/"
@@ -590,7 +603,7 @@ def main():
         }
         for p in html_pages
     ]
-    nav = [build_nav(nav_entries, PHASE_LABELS.get("notes", "学习笔记"))] if nav_entries else []
+    nav = build_nav(nav_entries)
     (ROOT / "src" / "data" / "nav.json").write_text(
         json.dumps(nav, ensure_ascii=False, indent=2), encoding="utf-8")
     (ROOT / "src" / "data" / "sidebar.json").write_text(

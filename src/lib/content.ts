@@ -48,22 +48,27 @@ type NavNode = { label: string; link?: string; items?: NavNode[] };
 
 /** Use the original vault labels, never the hashed directory names. */
 export function groupEntries(entries: Entry[]) {
-  const paths = new Map<string, string>();
+  const paths = new Map<string, string[]>();
   function visit(nodes: NavNode[], parents: string[] = []) {
     for (const node of nodes) {
       if (node.items) visit(node.items, [...parents, node.label]);
-      if (node.link) paths.set(node.link, parents.slice(1).join(' / ') || parents[0] || '其他');
+      if (node.link) paths.set(node.link, parents);
     }
   }
   visit(navigation);
-  const standalone = new Set(pages.map(page => page.href));
-  const groups = new Map<string, Entry[]>();
+  const groups = new Map<string, Map<string, Entry[]>>();
   for (const entry of entries) {
-    const folder = paths.get(entry.href);
-    const label = standalone.has(entry.href) && folder === '学习笔记' ? '独立页面' : folder ?? '其他';
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label)!.push(entry);
+    const [label = '其他', ...nested] = paths.get(entry.href) ?? [];
+    const folder = nested.join(' / ');
+    if (!groups.has(label)) groups.set(label, new Map());
+    const folders = groups.get(label)!;
+    if (!folders.has(folder)) folders.set(folder, []);
+    folders.get(folder)!.push(entry);
   }
-  return [...groups].map(([label, items]) => ({ label, items: sortByDateDesc(items) }))
-    .sort((a, b) => b.items.length - a.items.length);
+  return [...groups].map(([label, folders]) => ({
+    label,
+    count: [...folders.values()].reduce((sum, items) => sum + items.length, 0),
+    folders: [...folders].map(([name, items]) => ({ name, items: sortByDateDesc(items) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')),
+  })).sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
 }

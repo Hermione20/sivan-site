@@ -13,10 +13,10 @@ const notes = new Map(await Promise.all(docs.map(async (doc) => {
   }] as const;
 })));
 ---
-<StarlightPage hasSidebar={false} frontmatter={{ template: 'splash', title: '学习笔记', description: '查找笔记、定位章节，继续上次的阅读。' }}>
+<StarlightPage hasSidebar={false} frontmatter={{ template: 'splash', title: '笔记目录', description: '查找笔记、定位章节，继续上次的阅读。' }}>
   <div id="library" class="not-content" data-pagefind-ignore>
     <div class="mast">
-      <h1>学习笔记</h1>
+      <h1>笔记目录</h1>
       <button id="favorites" type="button" aria-pressed="false" hidden>只看收藏</button>
     </div>
     <form role="search" action="/search/">
@@ -31,32 +31,37 @@ const notes = new Map(await Promise.all(docs.map(async (doc) => {
     <p id="match" role="status" hidden></p>
     {groups.map(group => (
       <section>
-        <h2>{group.label}<small>{group.items.length} 篇</small></h2>
-        {group.items.map(item => {
-          const note = notes.get(item.href);
-          return (
-            <article data-tags={note?.tags.join(' ') ?? ''} data-group={group.label}>
-              <div class="row">
-                <a class="entry" href={item.href}>{item.title}</a>
-                <button class="star" hidden type="button" aria-label={'收藏 ' + item.title} aria-pressed="false">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .9-5.1 5 1.3 7-6.2-3.3-6.2 3.3 1.3-7L2 9.4l7-.9z"/></svg>
-                </button>
-              </div>
-              {note?.sections.length ? (
-                <details>
-                  <summary aria-label={item.title + '的章节目录'}>{note.sections.length} 节</summary>
-                  <ul>
-                    {note.sections.map(h => (
-                      <li class:list={{ sub: h.depth === 3 }}>
-                        <a href={item.href + '#' + h.slug}>{h.text}</a>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
-            </article>
-          );
-        })}
+        <h2>{group.label}<small>{group.count} 篇</small></h2>
+        {group.folders.map(folder => (
+            <div class="folder">
+              {folder.name && <h3>{folder.name}</h3>}
+            {folder.items.map(item => {
+              const note = notes.get(item.href);
+              return (
+                <article data-tags={note?.tags.join(' ') ?? ''} data-group={group.label + ' ' + folder.name}>
+                  <div class="row">
+                    <a class="entry" href={item.href}>{item.title}</a>
+                    <button class="star" hidden type="button" aria-label={'收藏 ' + item.title} aria-pressed="false">
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6.5 7 .9-5.1 5 1.3 7-6.2-3.3-6.2 3.3 1.3-7L2 9.4l7-.9z"/></svg>
+                    </button>
+                  </div>
+                  {note?.sections.length ? (
+                    <details>
+                      <summary aria-label={item.title + '的章节目录'}>{note.sections.length} 节</summary>
+                      <ul>
+                        {note.sections.map(h => (
+                          <li class:list={{ sub: h.depth === 3 }}>
+                            <a href={item.href + '#' + h.slug}>{h.text}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        ))}
       </section>
     ))}
   </div>
@@ -81,7 +86,9 @@ const notes = new Map(await Promise.all(docs.map(async (doc) => {
   #resume span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #resume strong { flex-shrink: 0; color: var(--sl-color-text-accent); }
   #resume button { font-size: 1.2rem; }
-  #library h2 { margin: 1.9rem 0 0; padding: 0 0 .65rem; font-size: 1.1rem; border-bottom: 1px solid var(--sl-color-gray-4); }
+  #library h2 { margin: 2.1rem 0 0; padding: 0 0 .65rem; font-size: 1.55rem; border-bottom: 1px solid var(--sl-color-gray-4); }
+  #library h3 { margin: 1.3rem 0 .15rem; font-size: 1.08rem; color: var(--sl-color-text-accent); }
+  .folder:not(:has(article:not([hidden]))) { display: none; }
   small, summary, #match, .star { color: var(--sl-color-gray-2); }
   small, summary { font-size: .8rem; font-weight: 400; }
   article { position: relative; border-bottom: 1px solid var(--sivan-hair); padding: .55rem 0; }

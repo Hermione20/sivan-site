@@ -72,14 +72,19 @@ class VaultSync(unittest.TestCase):
         self.assertEqual(stats["files"], 1)
 
     def test_nav_keeps_original_folder_names(self):
-        folder = self.vault / "嵌入式"
-        folder.mkdir()
+        folder = self.vault / "学习笔记" / "嵌入式"
+        folder.mkdir(parents=True)
+        other = self.vault / "锑记事"
+        other.mkdir()
+        (other / "entry.md").write_text("Test")
+        (folder.parent / "embedded-c.html").write_text("<title>C</title>")
         (folder / "SPI 原理.md").write_text("---\ntitle: SPI 原理\n---\n\n# SPI 原理\n", encoding="utf-8")
         result = self.sync(self.vault)
         self.assertEqual(result.returncode, 0, result.stderr)
         nav = json.loads((self.project / "src/data/nav.json").read_text(encoding="utf-8"))
-        self.assertEqual(nav[0]["label"], "学习笔记")
+        self.assertEqual([n["label"] for n in nav], ["学习笔记", "锑记事"])
+        self.assertEqual(nav[0]["items"][-1]["link"], "/notes/embedded-c/")
         folders = [item for item in nav[0]["items"] if "items" in item]
         self.assertEqual([f["label"] for f in folders], ["嵌入式"])
         self.assertEqual(folders[0]["items"][0]["label"], "SPI 原理")
-        self.assertTrue(folders[0]["items"][0]["link"].startswith("/notes/"))
+        self.assertTrue(folders[0]["items"][0]["link"].startswith("/notes/note-62f8a8/"))
